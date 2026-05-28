@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Login — AI Smart Resource Manager</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: #0e1117;
+    color: #e8eaf0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card {
+    background: #161b27;
+    border: 1px solid #2a3347;
+    border-radius: 14px;
+    padding: 40px 44px;
+    width: 100%;
+    max-width: 420px;
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+  .logo-icon {
+    width: 40px; height: 40px;
+    background: #1a2235;
+    border: 2px solid #4f8ef7;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+  h1 { font-size: 17px; font-weight: 600; color: #e8eaf0; }
+  .sub { font-size: 12px; color: #4e5e78; }
+  label { display: block; font-size: 13px; color: #9aa5b8; margin-bottom: 6px; }
+  .field { margin-bottom: 18px; }
+  input[type=text], input[type=password] {
+    width: 100%;
+    padding: 11px 14px;
+    background: #0e1117;
+    border: 1px solid #2a3347;
+    border-radius: 8px;
+    color: #e8eaf0;
+    font-size: 14px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: #4f8ef7; }
+  button {
+    width: 100%;
+    padding: 12px;
+    background: #4f8ef7;
+    border: none;
+    border-radius: 8px;
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .2s;
+  }
+  button:hover { background: #3a7ae8; }
+  .error {
+    background: rgba(231,76,60,.12);
+    border: 1px solid rgba(231,76,60,.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #e74c3c;
+    margin-bottom: 18px;
+  }
+  .tabs { display: flex; gap: 8px; margin-bottom: 24px; }
+  .tab {
+    flex: 1; padding: 8px;
+    background: #0e1117;
+    border: 1px solid #2a3347;
+    border-radius: 8px;
+    color: #9aa5b8;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: center;
+    transition: all .2s;
+  }
+  .tab.active { background: #1a2235; border-color: #4f8ef7; color: #4f8ef7; }
+  .form-section { display: none; }
+  .form-section.active { display: block; }
+  .msg-ok {
+    background: rgba(46,204,113,.12);
+    border: 1px solid rgba(46,204,113,.3);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 13px;
+    color: #2ecc71;
+    margin-bottom: 18px;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="logo">
+    <div class="logo-icon">🖥</div>
+    <div>
+      <h1>AI Smart Resource Manager</h1>
+      <div class="sub">System monitoring platform</div>
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="error">{{ error }}</div>
+  {% endif %}
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('login')">Sign In</div>
+    <div class="tab" onclick="switchTab('register')">Register</div>
+  </div>
+
+  <!-- Login form -->
+  <div class="form-section active" id="tab-login">
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="l-user" placeholder="Enter username" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="l-pass" placeholder="Enter password" autocomplete="current-password">
+    </div>
+    <button onclick="doLogin()">Sign In</button>
+    <div id="login-err" style="display:none; margin-top:14px;" class="error"></div>
+  </div>
+
+  <!-- Register form -->
+  <div class="form-section" id="tab-register">
+    <div class="field">
+      <label>Username</label>
+      <input type="text" id="r-user" placeholder="Choose a username">
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="r-pass" placeholder="Min 6 characters">
+    </div>
+    <button onclick="doRegister()">Create Account</button>
+    <div id="reg-msg" style="display:none; margin-top:14px;"></div>
+  </div>
+</div>
+
+<script>
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register'));
+  });
+  document.querySelectorAll('.form-section').forEach((s,i) => {
+    s.classList.toggle('active', (i===0&&tab==='login')||(i===1&&tab==='register'));
+  });
+}
+
+async function doLogin() {
+  const u = document.getElementById('l-user').value.trim();
+  const p = document.getElementById('l-pass').value;
+  const err = document.getElementById('login-err');
+  if (!u || !p) { err.textContent='Fill in both fields'; err.style.display='block'; return; }
+  const r = await fetch('/login', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username:u, password:p})
+  });
+  const data = await r.json();
+  if (r.ok) {
+    window.location = data.role === 'admin' ? '/dashboard/admin' : '/dashboard/user';
+  } else {
+    err.textContent = data.error || 'Login failed';
+    err.style.display = 'block';
+  }
+}
+
+async function doRegister() {
+  const u = document.getElementById('r-user').value.trim();
+  const p = document.getElementById('r-pass').value;
+  const msg = document.getElementById('reg-msg');
+  if (!u || !p) { msg.className='error'; msg.textContent='Fill in both fields'; msg.style.display='block'; return; }
+  const r = await fetch('/api/register', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({username:u, password:p})
+  });
+  const data = await r.json();
+  if (r.ok) {
+    // Auto-login then redirect to setup guide
+    const lr = await fetch('/login', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username:u, password:p})
+    });
+    if (lr.ok) { window.location = '/setup-guide'; return; }
+    msg.className = 'msg-ok';
+    msg.textContent = 'Account created! Please sign in.';
+    msg.style.display = 'block';
+    setTimeout(() => switchTab('login'), 1500);
+  } else {
+    msg.className = 'error';
+    msg.textContent = data.error || 'Registration failed';
+    msg.style.display = 'block';
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    const active = document.querySelector('#tab-login.active');
+    if (active) doLogin(); else doRegister();
+  }
+});
+</script>
+</body>
+</html>

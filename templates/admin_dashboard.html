@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin — AI Smart Resource Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:#0e1117; color:#e8eaf0; }
+  header {
+    background:#1a2235; border-bottom:1px solid #2a3347;
+    padding:0 24px; height:52px;
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+  }
+  .logo-text { font-size:15px; font-weight:600; }
+  .badge-admin { font-size:11px; padding:3px 8px; border-radius:20px;
+    background:rgba(247,183,49,.15); color:#f7b731; border:1px solid rgba(247,183,49,.3); }
+  .btn-logout { background:none; border:1px solid #3a4a66; color:#9aa5b8;
+    padding:6px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .btn-logout:hover { border-color:#e74c3c; color:#e74c3c; }
+  #clock { font-size:13px; color:#9aa5b8; }
+
+  main { padding:24px; }
+  h2 { font-size:16px; font-weight:600; margin-bottom:4px; }
+  .sub { font-size:13px; color:#4e5e78; margin-bottom:24px; }
+
+  /* Summary cards */
+  .summary-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:28px; }
+  @media(max-width:900px){ .summary-grid{ grid-template-columns:repeat(2,1fr); } }
+  .sum-card {
+    background:#161b27; border:1px solid #2a3347; border-radius:12px; padding:18px;
+  }
+  .sum-label { font-size:11px; color:#4e5e78; text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
+  .sum-val   { font-size:28px; font-weight:700; }
+  .sum-desc  { font-size:12px; color:#4e5e78; margin-top:4px; }
+
+  /* User grid */
+  .user-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:14px; }
+  .user-card {
+    background:#161b27; border:1px solid #2a3347; border-radius:12px;
+    padding:18px; cursor:pointer; transition:border-color .2s;
+  }
+  .user-card:hover { border-color:#4f8ef7; }
+  .user-card.selected { border-color:#4f8ef7; border-width:2px; }
+  .user-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
+  .user-name { font-size:14px; font-weight:600; }
+  .status-pill { font-size:11px; padding:3px 10px; border-radius:20px; }
+  .status-online  { background:rgba(46,204,113,.15); color:#2ecc71; }
+  .status-offline { background:rgba(78,94,120,.15); color:#4e5e78; }
+
+  /* Health score donut */
+  .health-row { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
+  .health-donut { position:relative; width:64px; height:64px; }
+  .health-donut svg { width:64px; height:64px; }
+  .health-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:13px; font-weight:700; }
+  .health-info { flex:1; }
+  .health-score-label { font-size:22px; font-weight:700; }
+  .health-desc { font-size:12px; color:#4e5e78; }
+
+  /* Status bars (aggregated only — no raw CPU/RAM) */
+  .status-bar { margin-bottom:8px; }
+  .status-bar-label { display:flex; justify-content:space-between; font-size:11px;
+    color:#4e5e78; margin-bottom:3px; }
+  .bar-track { height:5px; background:#2a3347; border-radius:3px; }
+  .bar-fill  { height:5px; border-radius:3px; transition:width .5s; }
+
+  /* Last seen */
+  .last-seen { font-size:11px; color:#4e5e78; margin-top:10px; }
+
+  /* Trend chart panel */
+  .trend-panel {
+    background:#161b27; border:1px solid #2a3347; border-radius:12px;
+    padding:20px; margin-top:24px;
+  }
+  .trend-title { font-size:13px; font-weight:600; margin-bottom:14px; }
+  .privacy-note {
+    background:rgba(79,142,247,.08); border:1px solid rgba(79,142,247,.2);
+    border-radius:8px; padding:12px 16px; font-size:12px; color:#9aa5b8;
+    margin-bottom:24px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span style="font-size:22px">🖥</span>
+    <span class="logo-text">AI Smart Resource Manager</span>
+    <span class="badge-admin">ADMIN — {{ username }}</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;">
+    <span id="clock"></span>
+    <button class="btn-logout" onclick="location.href='/logout'">Sign Out</button>
+  </div>
+</header>
+
+<main>
+  <h2>Admin Overview</h2>
+  <p class="sub">Monitor all connected users. Health scores and status only — process details are private to each user.</p>
+
+  <div class="privacy-note">
+    Privacy policy: This admin view shows only aggregated health scores and online status.
+    Individual CPU/RAM raw values, running processes, and recommendations are
+    visible only to the respective user on their own dashboard.
+  </div>
+
+  <!-- Summary row -->
+  <div class="summary-grid">
+    <div class="sum-card">
+      <div class="sum-label">Total Users</div>
+      <div class="sum-val" id="total-users">—</div>
+      <div class="sum-desc">registered accounts</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Online Now</div>
+      <div class="sum-val" style="color:#2ecc71" id="online-count">—</div>
+      <div class="sum-desc">active in last 60s</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Critical</div>
+      <div class="sum-val" style="color:#e74c3c" id="crit-count">—</div>
+      <div class="sum-desc">health score below 40</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-label">Avg Health</div>
+      <div class="sum-val" style="color:#f7b731" id="avg-health">—</div>
+      <div class="sum-desc">across online users</div>
+    </div>
+  </div>
+
+  <!-- User cards -->
+  <div class="user-grid" id="user-grid">
+    <p style="color:#4e5e78; font-size:14px;">Loading users…</p>
+  </div>
+
+  <!-- Health trend (selected user) -->
+  <div class="trend-panel" id="trend-panel" style="display:none">
+    <div class="trend-title" id="trend-title">Health Score Trend</div>
+    <canvas id="trendChart" style="max-height:200px;"></canvas>
+  </div>
+</main>
+
+<script>
+let trendChart = null;
+let selectedUid = null;
+
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000); updateClock();
+
+function healthColor(score) {
+  if (score == null) return '#4e5e78';
+  if (score >= 70) return '#2ecc71';
+  if (score >= 40) return '#f39c12';
+  return '#e74c3c';
+}
+
+function healthDesc(score) {
+  if (score == null) return 'No data';
+  if (score >= 70) return 'Healthy';
+  if (score >= 40) return 'Needs attention';
+  return 'Critical';
+}
+
+function makeDonut(score) {
+  if (score == null) return '';
+  const C = 2 * Math.PI * 26;
+  const off = C - (score / 100) * C;
+  const col = healthColor(score);
+  return `<svg viewBox="0 0 64 64">
+    <circle cx="32" cy="32" r="26" fill="none" stroke="#2a3347" stroke-width="7"/>
+    <circle cx="32" cy="32" r="26" fill="none" stroke="${col}" stroke-width="7"
+      stroke-dasharray="${C}" stroke-dashoffset="${off}"
+      stroke-linecap="round" transform="rotate(-90 32 32)"/>
+  </svg>`;
+}
+
+async function fetchUsers() {
+  const r = await fetch('/api/admin/users');
+  const users = await r.json();
+
+  const online = users.filter(u => u.online);
+  const crits  = users.filter(u => u.status === 'critical');
+  const avgH   = online.length
+    ? (online.reduce((s,u) => s + (u.health_score||0), 0) / online.length).toFixed(1)
+    : '—';
+
+  document.getElementById('total-users').textContent = users.length;
+  document.getElementById('online-count').textContent = online.length;
+  document.getElementById('crit-count').textContent = crits.length;
+  document.getElementById('avg-health').textContent = avgH;
+
+  document.getElementById('user-grid').innerHTML = users.length
+    ? users.map(u => userCard(u)).join('')
+    : '<p style="color:#4e5e78;font-size:14px;">No users found.</p>';
+}
+
+function userCard(u) {
+  const hs   = u.health_score;
+  const col  = healthColor(hs);
+  const desc = healthDesc(hs);
+  const selected = u.id === selectedUid ? ' selected' : '';
+
+  // Health bar (0-100 derived score only — not raw CPU/RAM)
+  const barW = hs != null ? hs.toFixed(0) : 0;
+
+  return `<div class="user-card${selected}" onclick="selectUser(${u.id},'${u.username}')">
+    <div class="user-top">
+      <span class="user-name">👤 ${u.username}</span>
+      <span class="status-pill ${u.online ? 'status-online' : 'status-offline'}">
+        ${u.online ? '● Online' : '○ Offline'}
+      </span>
+    </div>
+
+    <div class="health-row">
+      <div class="health-donut">
+        ${makeDonut(hs)}
+        <div class="health-center" style="color:${col}">${hs != null ? hs.toFixed(0) : '—'}</div>
+      </div>
+      <div class="health-info">
+        <div class="health-score-label" style="color:${col}">${hs != null ? hs.toFixed(1) : '—'}</div>
+        <div class="health-desc">${desc}</div>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="status-bar-label"><span>System health</span><span>${barW}%</span></div>
+      <div class="bar-track">
+        <div class="bar-fill" style="width:${barW}%; background:${col}"></div>
+      </div>
+    </div>
+
+    <div class="last-seen">Last seen: ${u.last_seen}</div>
+  </div>`;
+}
+
+async function selectUser(uid, username) {
+  selectedUid = uid;
+  fetchUsers();   // re-render to show selected state
+
+  document.getElementById('trend-panel').style.display = 'block';
+  document.getElementById('trend-title').textContent =
+    `Health Score Trend — ${username} (last 60 readings)`;
+
+  const r = await fetch(`/api/admin/user/${uid}/trend`);
+  const rows = await r.json();
+
+  const labels = rows.map(r => r.timestamp);
+  const data   = rows.map(r => r.health_score);
+
+  if (trendChart) trendChart.destroy();
+  const ctx = document.getElementById('trendChart').getContext('2d');
+  trendChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Health Score',
+        data,
+        borderColor: '#f7b731',
+        borderWidth: 2,
+        fill: true,
+        backgroundColor: 'rgba(247,183,49,0.08)',
+        pointRadius: 0,
+        tension: .4,
+      }]
+    },
+    options: {
+      responsive: true, animation: false,
+      scales: {
+        y: { min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78'} },
+        x: { grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:10, maxRotation:0} }
+      },
+      plugins: {
+        legend: { labels:{color:'#9aa5b8', font:{size:12}} },
+        annotation: {
+          annotations: {
+            good:  { type:'line', yMin:70, yMax:70, borderColor:'rgba(46,204,113,.3)', borderWidth:1, borderDash:[4,4] },
+            warn:  { type:'line', yMin:40, yMax:40, borderColor:'rgba(243,156,18,.3)', borderWidth:1, borderDash:[4,4] },
+          }
+        }
+      }
+    }
+  });
+
+  document.getElementById('trend-panel').scrollIntoView({behavior:'smooth'});
+}
+
+fetchUsers();
+setInterval(fetchUsers, 5000);
+</script>
+</body>
+</html>

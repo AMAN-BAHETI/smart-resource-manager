@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard — AI Smart Resource Manager</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:      #0e1117;
+    --card:    #161b27;
+    --border:  #2a3347;
+    --border2: #3a4a66;
+    --accent:  #4f8ef7;
+    --accent2: #7c6af7;
+    --accent3: #00c9a7;
+    --amber:   #f7b731;
+    --text:    #e8eaf0;
+    --text2:   #9aa5b8;
+    --dim:     #4e5e78;
+    --ok:      #2ecc71;
+    --warn:    #f39c12;
+    --crit:    #e74c3c;
+  }
+  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header {
+    background:#1a2235; border-bottom:1px solid var(--border);
+    padding:0 24px; height:52px;
+    display:flex; align-items:center; justify-content:space-between;
+    position:sticky; top:0; z-index:100;
+  }
+  .header-left { display:flex; align-items:center; gap:12px; }
+  .logo-text { font-size:15px; font-weight:600; }
+  .badge { font-size:11px; padding:3px 8px; border-radius:20px; }
+  .badge-user { background:rgba(79,142,247,.15); color:var(--accent); border:1px solid rgba(79,142,247,.3); }
+  .header-right { display:flex; align-items:center; gap:16px; }
+  #clock { font-size:13px; color:var(--text2); }
+  .btn-logout { background:none; border:1px solid var(--border2); color:var(--text2);
+    padding:6px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .btn-logout:hover { border-color:var(--crit); color:var(--crit); }
+
+  /* NAV TABS */
+  nav { background:var(--card); border-bottom:1px solid var(--border); padding:0 24px; display:flex; gap:4px; }
+  .nav-tab {
+    padding:12px 18px; font-size:13px; color:var(--text2); cursor:pointer;
+    border-bottom:2px solid transparent; transition:.2s;
+  }
+  .nav-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+
+  /* PANELS */
+  .panel { display:none; padding:20px 24px; }
+  .panel.active { display:block; }
+
+  /* GAUGE GRID */
+  .gauge-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
+  @media(max-width:900px){ .gauge-grid{ grid-template-columns:repeat(2,1fr); } }
+  .gauge-card {
+    background:var(--card); border:1px solid var(--border); border-radius:12px;
+    padding:18px; text-align:center;
+  }
+  .gauge-label { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
+  .gauge-ring { width:90px; height:90px; margin:0 auto 10px; position:relative; }
+  .gauge-ring svg { width:90px; height:90px; transform:rotate(-90deg); }
+  .gauge-ring circle { fill:none; stroke-width:8; }
+  .gauge-ring .track { stroke:var(--border2); }
+  .gauge-ring .prog { stroke-linecap:round; transition:stroke-dashoffset .6s ease; }
+  .gauge-center {
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    font-size:16px; font-weight:700;
+  }
+  .gauge-sub { font-size:11px; color:var(--dim); }
+
+  /* TWO-COLUMN MAIN AREA */
+  .main-grid { display:grid; grid-template-columns:1fr 340px; gap:14px; }
+  @media(max-width:1100px){ .main-grid{ grid-template-columns:1fr; } }
+
+  /* CHART CARD */
+  .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .card-title { font-size:13px; font-weight:600; color:var(--text); margin-bottom:14px; }
+  canvas { max-height:220px; }
+
+  /* RECOMMENDATIONS */
+  .rec-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
+  .rec-item { padding:10px 0; border-bottom:1px solid var(--border); }
+  .rec-item:last-child { border:none; }
+  .rec-badge {
+    display:inline-block; font-size:10px; font-weight:700;
+    padding:2px 8px; border-radius:20px; margin-bottom:4px;
+  }
+  .badge-CRITICAL { background:rgba(231,76,60,.15); color:var(--crit); }
+  .badge-WARNING  { background:rgba(243,156,18,.15); color:var(--warn); }
+  .badge-INFO     { background:rgba(79,142,247,.15); color:var(--accent); }
+  .badge-TIP      { background:rgba(0,201,167,.15); color:var(--accent3); }
+  .rec-title { font-size:12px; font-weight:600; color:var(--text); }
+  .rec-detail { font-size:11px; color:var(--text2); margin-top:2px; }
+
+  /* PREDICTIONS */
+  .pred-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:14px; }
+  .pred-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0;
+    border-bottom:1px solid var(--border); }
+  .pred-row:last-child { border:none; }
+  .pred-label { font-size:12px; color:var(--text2); }
+  .pred-values { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+  .trend-up   { color:var(--warn); }
+  .trend-down { color:var(--ok); }
+  .trend-stable { color:var(--dim); }
+
+  /* PROCESS TABLE */
+  .proc-card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-top:14px; }
+  .proc-header { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  table { width:100%; border-collapse:collapse; }
+  th { background:#1a2235; font-size:11px; color:var(--dim); font-weight:600;
+    padding:8px 14px; text-align:left; }
+  td { padding:8px 14px; font-size:12px; color:var(--text2); border-bottom:1px solid var(--border); font-family:Consolas,monospace; }
+  tr:last-child td { border:none; }
+  tr:hover td { background:rgba(255,255,255,.03); }
+  .kill-btn {
+    background:rgba(231,76,60,.1); border:1px solid rgba(231,76,60,.3);
+    color:var(--crit); font-size:11px; padding:3px 10px; border-radius:6px;
+    cursor:pointer;
+  }
+  .kill-btn:hover { background:rgba(231,76,60,.25); }
+  .cpu-bar { height:6px; background:var(--border); border-radius:3px; min-width:60px; }
+  .cpu-fill { height:100%; border-radius:3px; transition:width .4s; }
+
+  /* HISTORY TAB */
+  .hist-controls { display:flex; gap:10px; margin-bottom:18px; align-items:center; flex-wrap:wrap; }
+  .hist-btn { background:var(--card); border:1px solid var(--border); color:var(--text2);
+    padding:7px 16px; border-radius:8px; cursor:pointer; font-size:13px; }
+  .hist-btn.active { border-color:var(--accent); color:var(--accent); }
+  .export-btn { background:var(--accent); border:none; color:#fff;
+    padding:7px 18px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; margin-left:auto; }
+  .export-btn:hover { background:#3a7ae8; }
+  .hist-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media(max-width:800px){ .hist-grid{ grid-template-columns:1fr; } }
+
+  /* STATUS DOT */
+  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
+  .dot-ok   { background:var(--ok); }
+  .dot-warn { background:var(--warn); }
+  .dot-crit { background:var(--crit); }
+
+  /* Health score */
+  .health-big { font-size:42px; font-weight:700; }
+  .health-label { font-size:13px; color:var(--dim); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <span style="font-size:22px">🖥</span>
+    <span class="logo-text">AI Smart Resource Manager</span>
+    <span class="badge badge-user">USER — {{ username }}</span>
+  </div>
+  <div class="header-right">
+    <span id="clock"></span>
+    <button class="btn-logout" onclick="location.href='/logout'">Sign Out</button>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-tab active" onclick="showTab('live')">Live Monitor</div>
+  <div class="nav-tab" onclick="showTab('history')">History & Analysis</div>
+  <div class="nav-tab" onclick="showTab('recs')">Recommendations</div>
+</nav>
+
+<!-- ── LIVE TAB ───────────────────────────────────── -->
+<div class="panel active" id="tab-live">
+
+  <!-- Gauges -->
+  <div class="gauge-grid">
+    <div class="gauge-card">
+      <div class="gauge-label">CPU Usage</div>
+      <div class="gauge-ring" id="gauge-cpu"></div>
+      <div class="gauge-sub" id="gsub-cpu">—</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-label">RAM Usage</div>
+      <div class="gauge-ring" id="gauge-ram"></div>
+      <div class="gauge-sub" id="gsub-ram">—</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-label">Disk Usage</div>
+      <div class="gauge-ring" id="gauge-disk"></div>
+      <div class="gauge-sub" id="gsub-disk">—</div>
+    </div>
+    <div class="gauge-card">
+      <div class="gauge-label">Battery</div>
+      <div class="gauge-ring" id="gauge-bat"></div>
+      <div class="gauge-sub" id="gsub-bat">—</div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left -->
+    <div>
+      <div class="chart-card">
+        <div class="card-title">CPU &amp; RAM — Live (last 5 minutes)</div>
+        <canvas id="liveChart"></canvas>
+      </div>
+
+      <!-- Process table -->
+      <div class="proc-card">
+        <div class="proc-header">
+          <span style="font-size:13px; font-weight:600;">Running Processes</span>
+          <span id="proc-ts" style="font-size:11px; color:var(--dim)"></span>
+        </div>
+        <table>
+          <thead><tr>
+            <th>PID</th><th>Name</th><th>CPU %</th><th>CPU Bar</th>
+            <th>RAM %</th><th>Status</th><th>Action</th>
+          </tr></thead>
+          <tbody id="proc-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Right -->
+    <div>
+      <!-- Health score -->
+      <div class="pred-card" style="text-align:center; margin-bottom:14px;">
+        <div class="gauge-label" style="margin-bottom:8px;">System Health Score</div>
+        <div class="health-big" id="health-val">—</div>
+        <div class="health-label" id="health-desc">Waiting for data…</div>
+      </div>
+
+      <!-- Predictions -->
+      <div class="pred-card" style="margin-bottom:14px;">
+        <div class="card-title" style="margin-bottom:8px;">AI Predictions (next 5s)</div>
+        <div class="pred-row">
+          <span class="pred-label">CPU now → next</span>
+          <span class="pred-values">
+            <span id="pred-cpu-cur">—</span>
+            <span style="color:var(--dim)">→</span>
+            <span id="pred-cpu-next">—</span>
+            <span id="pred-cpu-trend"></span>
+          </span>
+        </div>
+        <div class="pred-row">
+          <span class="pred-label">RAM now → next</span>
+          <span class="pred-values">
+            <span id="pred-ram-cur">—</span>
+            <span style="color:var(--dim)">→</span>
+            <span id="pred-ram-next">—</span>
+            <span id="pred-ram-trend"></span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Recommendations -->
+      <div class="rec-card">
+        <div class="card-title">Smart Recommendations</div>
+        <div id="rec-list"><p style="color:var(--dim);font-size:13px;">Loading…</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── HISTORY TAB ─────────────────────────────────── -->
+<div class="panel" id="tab-history">
+  <div class="hist-controls">
+    <button class="hist-btn active" onclick="loadHistory(30,this)">30 min</button>
+    <button class="hist-btn" onclick="loadHistory(60,this)">1 hour</button>
+    <button class="hist-btn" onclick="loadHistory(180,this)">3 hours</button>
+    <button class="hist-btn" onclick="loadHistory(1440,this)">24 hours</button>
+    <button class="export-btn" onclick="exportExcel()">Export to Excel ↓</button>
+  </div>
+  <div class="hist-grid">
+    <div class="chart-card"><div class="card-title">CPU History</div><canvas id="histCpu"></canvas></div>
+    <div class="chart-card"><div class="card-title">RAM History</div><canvas id="histRam"></canvas></div>
+    <div class="chart-card"><div class="card-title">Disk History</div><canvas id="histDisk"></canvas></div>
+    <div class="chart-card"><div class="card-title">Health Score History</div><canvas id="histHealth"></canvas></div>
+  </div>
+</div>
+
+<!-- ── RECOMMENDATIONS TAB ────────────────────────── -->
+<div class="panel" id="tab-recs">
+  <div class="rec-card" style="max-width:700px;">
+    <div class="card-title">All Recommendations</div>
+    <div id="recs-full"><p style="color:var(--dim);font-size:13px;">Loading…</p></div>
+  </div>
+</div>
+
+<script>
+const COLORS = { cpu:'#4f8ef7', ram:'#7c6af7', disk:'#00c9a7', health:'#f7b731' };
+let liveChart, histCpu, histRam, histDisk, histHealth;
+let histMinutes = 30;
+
+// ── Clock ────────────────────────────────────────────────────
+function updateClock() {
+  document.getElementById('clock').textContent =
+    new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(updateClock, 1000); updateClock();
+
+// ── Tabs ─────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (name === 'history') loadHistory(histMinutes, null);
+}
+
+// ── SVG Gauge ────────────────────────────────────────────────
+function makeGauge(containerId, pct, color) {
+  const C = 2 * Math.PI * 36;
+  const offset = C - (pct / 100) * C;
+  document.getElementById(containerId).innerHTML = `
+    <svg viewBox="0 0 90 90">
+      <circle class="track" cx="45" cy="45" r="36" stroke-width="8" fill="none" stroke="#2a3347"/>
+      <circle class="prog" cx="45" cy="45" r="36" stroke-width="8" fill="none"
+        stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"
+        stroke-linecap="round" transform="rotate(-90 45 45)"/>
+      <text x="45" y="42" text-anchor="middle" font-size="14" font-weight="700"
+        fill="${color}" font-family="Segoe UI,sans-serif">${pct.toFixed(1)}%</text>
+      <text x="45" y="56" text-anchor="middle" font-size="9" fill="#4e5e78"
+        font-family="Segoe UI,sans-serif">usage</text>
+    </svg>`;
+}
+
+// ── Live chart setup ─────────────────────────────────────────
+function setupLiveChart() {
+  const ctx = document.getElementById('liveChart').getContext('2d');
+  liveChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        { label:'CPU %', data:[], borderColor:COLORS.cpu, borderWidth:2,
+          fill:true, backgroundColor:'rgba(79,142,247,0.08)', pointRadius:0, tension:.4 },
+        { label:'RAM %', data:[], borderColor:COLORS.ram, borderWidth:2,
+          fill:true, backgroundColor:'rgba(124,106,247,0.08)', pointRadius:0, tension:.4 },
+      ]
+    },
+    options: {
+      responsive:true, animation:false,
+      scales:{
+        y:{ min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78', callback:v=>v+'%'} },
+        x:{ grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:8} }
+      },
+      plugins:{ legend:{ labels:{color:'#9aa5b8', font:{size:12}} } }
+    }
+  });
+}
+
+// ── Fetch + update live data ──────────────────────────────────
+async function fetchLive() {
+  try {
+    const r = await fetch('/api/user/live');
+    const d = await r.json();
+    if (d.status !== 'ok') return;
+
+    // Gauges
+    makeGauge('gauge-cpu',  d.cpu_pct,  COLORS.cpu);
+    makeGauge('gauge-ram',  d.ram_pct,  COLORS.ram);
+    makeGauge('gauge-disk', d.disk_pct, COLORS.disk);
+    makeGauge('gauge-bat',  d.battery_pct ?? 0,
+              d.battery_pct ? COLORS.health : '#4e5e78');
+
+    document.getElementById('gsub-cpu').textContent =
+      (d.cpu_freq_mhz ? d.cpu_freq_mhz.toFixed(0)+' MHz' : '');
+    document.getElementById('gsub-ram').textContent =
+      d.ram_used_mb ? (d.ram_used_mb/1024).toFixed(1)+' GB used' : '';
+    document.getElementById('gsub-disk').textContent =
+      d.disk_free_gb ? d.disk_free_gb.toFixed(1)+' GB free' : '';
+    document.getElementById('gsub-bat').textContent =
+      d.battery_pct != null
+        ? (d.battery_plugged ? 'Charging' : 'On battery')
+        : 'No battery';
+
+    // Health score
+    const hs = d.health_score ?? 0;
+    const hEl = document.getElementById('health-val');
+    hEl.textContent = hs.toFixed(1);
+    hEl.style.color = hs >= 70 ? '#2ecc71' : hs >= 40 ? '#f39c12' : '#e74c3c';
+    document.getElementById('health-desc').textContent =
+      hs >= 70 ? 'System is healthy' : hs >= 40 ? 'Needs attention' : 'Critical state';
+
+    // Predictions
+    const pc = d.cpu_prediction, pr = d.ram_prediction;
+    document.getElementById('pred-cpu-cur').textContent = d.cpu_pct.toFixed(1)+'%';
+    document.getElementById('pred-ram-cur').textContent = d.ram_pct.toFixed(1)+'%';
+    if (pc != null) {
+      const dc = pc - d.cpu_pct;
+      document.getElementById('pred-cpu-next').textContent = pc.toFixed(1)+'%';
+      document.getElementById('pred-cpu-trend').innerHTML =
+        `<span class="${dc>3?'trend-up':dc<-3?'trend-down':'trend-stable'}">${dc>3?'↑↑':dc<-3?'↓↓':'→'}</span>`;
+    }
+    if (pr != null) {
+      const dr = pr - d.ram_pct;
+      document.getElementById('pred-ram-next').textContent = pr.toFixed(1)+'%';
+      document.getElementById('pred-ram-trend').innerHTML =
+        `<span class="${dr>3?'trend-up':dr<-3?'trend-down':'trend-stable'}">${dr>3?'↑↑':dr<-3?'↓↓':'→'}</span>`;
+    }
+
+    // Live chart
+    const labels = liveChart.data.labels;
+    labels.push(d.timestamp);
+    if (labels.length > 60) labels.shift();
+    [d.cpu_pct, d.ram_pct].forEach((v,i) => {
+      liveChart.data.datasets[i].data.push(v);
+      if (liveChart.data.datasets[i].data.length > 60)
+        liveChart.data.datasets[i].data.shift();
+    });
+    liveChart.update('none');
+
+    // Recommendations
+    renderRecs(d.recommendations, 'rec-list');
+    renderRecs(d.recommendations, 'recs-full');
+
+    // Processes
+    renderProcesses(d.processes);
+    document.getElementById('proc-ts').textContent = 'Updated '+d.timestamp;
+
+  } catch(e) { console.error('Live fetch error:', e); }
+}
+
+function renderRecs(recs, targetId) {
+  const el = document.getElementById(targetId);
+  if (!recs || !recs.length) { el.innerHTML = '<p style="color:var(--dim);font-size:13px;">No recommendations</p>'; return; }
+  el.innerHTML = recs.map(r => `
+    <div class="rec-item">
+      <span class="rec-badge badge-${r.severity}">${r.severity}</span>
+      <div class="rec-title">${r.title}</div>
+      <div class="rec-detail">${r.detail}</div>
+    </div>`).join('');
+}
+
+function renderProcesses(procs) {
+  if (!procs) return;
+  const tbody = document.getElementById('proc-tbody');
+  tbody.innerHTML = procs.map(p => {
+    const cpuColor = p.cpu >= 50 ? '#e74c3c' : p.cpu >= 20 ? '#f39c12' : '#9aa5b8';
+    const barW = Math.min(100, p.cpu * 2);
+    return `<tr>
+      <td>${p.pid}</td>
+      <td>${p.name}</td>
+      <td style="color:${cpuColor};font-weight:600">${p.cpu.toFixed(1)}%</td>
+      <td><div class="cpu-bar"><div class="cpu-fill" style="width:${barW}%;background:${cpuColor}"></div></div></td>
+      <td>${p.mem.toFixed(1)}%</td>
+      <td>${p.status}</td>
+      <td><button class="kill-btn" onclick="killProcess(${p.pid},'${p.name}')">Kill</button></td>
+    </tr>`;
+  }).join('');
+}
+
+async function killProcess(pid, name) {
+  if (!confirm(`Terminate '${name}' (PID ${pid})?\nThis cannot be undone.`)) return;
+  const r = await fetch('/api/user/kill', {
+    method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({pid})
+  });
+  const d = await r.json();
+  alert(d.status === 'kill_requested'
+    ? `Kill request sent for PID ${pid}. Agent will terminate it within 15 seconds.`
+    : `Error: ${d.error}`);
+}
+
+// ── History charts ────────────────────────────────────────────
+function makeHistChart(id, label, color) {
+  return new Chart(document.getElementById(id).getContext('2d'), {
+    type:'line',
+    data:{ labels:[], datasets:[{ label, data:[], borderColor:color, borderWidth:1.5,
+      fill:true, backgroundColor:color+'18', pointRadius:0, tension:.3 }] },
+    options:{
+      responsive:true, animation:false,
+      scales:{
+        y:{ min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78', callback:v=>v+'%'} },
+        x:{ grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:10, maxRotation:0} }
+      },
+      plugins:{ legend:{labels:{color:'#9aa5b8', font:{size:11}}} }
+    }
+  });
+}
+
+function setupHistCharts() {
+  histCpu    = makeHistChart('histCpu',    'CPU %',          COLORS.cpu);
+  histRam    = makeHistChart('histRam',    'RAM %',          COLORS.ram);
+  histDisk   = makeHistChart('histDisk',   'Disk %',         COLORS.disk);
+  histHealth = makeHistChart('histHealth', 'Health Score',   COLORS.health);
+}
+
+async function loadHistory(minutes, btn) {
+  histMinutes = minutes;
+  if (btn) {
+    document.querySelectorAll('.hist-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  const r = await fetch(`/api/user/history?minutes=${minutes}`);
+  const rows = await r.json();
+  const labels = rows.map(r => r.timestamp);
+  const update = (chart, key) => {
+    chart.data.labels = labels;
+    chart.data.datasets[0].data = rows.map(r => r[key]);
+    chart.update();
+  };
+  update(histCpu,    'cpu_pct');
+  update(histRam,    'ram_pct');
+  update(histDisk,   'disk_pct');
+  update(histHealth, 'health');
+}
+
+async function exportExcel() {
+  window.location = `/api/user/export?minutes=${histMinutes}`;
+}
+
+// ── Init ──────────────────────────────────────────────────────
+setupLiveChart();
+setupHistCharts();
+fetchLive();
+setInterval(fetchLive, 4000);
+</script>
+</body>
+</html>
