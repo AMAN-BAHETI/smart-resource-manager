@@ -1,298 +1,876 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Admin — AI Smart Resource Manager</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
-  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
-  body { font-family:'Segoe UI',system-ui,sans-serif; background:#0e1117; color:#e8eaf0; }
-  header {
-    background:#1a2235; border-bottom:1px solid #2a3347;
-    padding:0 24px; height:52px;
-    display:flex; align-items:center; justify-content:space-between;
-    position:sticky; top:0; z-index:100;
-  }
-  .logo-text { font-size:15px; font-weight:600; }
-  .badge-admin { font-size:11px; padding:3px 8px; border-radius:20px;
-    background:rgba(247,183,49,.15); color:#f7b731; border:1px solid rgba(247,183,49,.3); }
-  .btn-logout { background:none; border:1px solid #3a4a66; color:#9aa5b8;
-    padding:6px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
-  .btn-logout:hover { border-color:#e74c3c; color:#e74c3c; }
-  #clock { font-size:13px; color:#9aa5b8; }
+/* ══ DARK THEME ════════════════════════════════════════════ */
+:root {
+  --bg:      #05080f;
+  --bg2:     #080d18;
+  --card:    #0d1525;
+  --card2:   #111d30;
+  --border:  #1a2a42;
+  --border2: #243650;
+  --accent:  #3b82f6;
+  --accent2: #8b5cf6;
+  --accent3: #06b6d4;
+  --green:   #10b981;
+  --amber:   #f59e0b;
+  --red:     #ef4444;
+  --gold:    #f59e0b;
+  --text:    #e2e8f4;
+  --text2:   #7b8fb0;
+  --dim:     #2d3f5a;
+  --shadow:  rgba(0,0,0,0.6);
+  --glow-b:  rgba(59,130,246,0.25);
+  --glow-p:  rgba(139,92,246,0.2);
+  --glow-g:  rgba(16,185,129,0.2);
+  --glow-a:  rgba(245,158,11,0.2);
+  --blur-bg: rgba(5,8,15,0.78);
+}
+/* ══ LIGHT THEME ═══════════════════════════════════════════ */
+[data-theme="light"] {
+  --bg:      #f0f4fb;
+  --bg2:     #e8eef8;
+  --card:    #ffffff;
+  --card2:   #f5f8ff;
+  --border:  #d0dced;
+  --border2: #b8cce0;
+  --accent:  #2563eb;
+  --accent2: #7c3aed;
+  --accent3: #0891b2;
+  --green:   #059669;
+  --amber:   #d97706;
+  --red:     #dc2626;
+  --gold:    #d97706;
+  --text:    #0f1e35;
+  --text2:   #445070;
+  --dim:     #94a8c0;
+  --shadow:  rgba(20,50,100,0.12);
+  --glow-b:  rgba(37,99,235,0.08);
+  --glow-p:  rgba(124,58,237,0.08);
+  --glow-g:  rgba(5,150,105,0.08);
+  --glow-a:  rgba(217,119,6,0.08);
+  --blur-bg: rgba(240,244,251,0.88);
+}
 
-  main { padding:24px; }
-  h2 { font-size:16px; font-weight:600; margin-bottom:4px; }
-  .sub { font-size:13px; color:#4e5e78; margin-bottom:24px; }
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Segoe UI',system-ui,sans-serif;
+  background:var(--bg); color:var(--text);
+  min-height:100vh; overflow-x:hidden;
+  transition:background .5s,color .5s;
+}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:4px}
 
-  /* Summary cards */
-  .summary-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:28px; }
-  @media(max-width:900px){ .summary-grid{ grid-template-columns:repeat(2,1fr); } }
-  .sum-card {
-    background:#161b27; border:1px solid #2a3347; border-radius:12px; padding:18px;
-  }
-  .sum-label { font-size:11px; color:#4e5e78; text-transform:uppercase; letter-spacing:.5px; margin-bottom:8px; }
-  .sum-val   { font-size:28px; font-weight:700; }
-  .sum-desc  { font-size:12px; color:#4e5e78; margin-top:4px; }
+/* ══ BG CANVAS ═════════════════════════════════════════════ */
+#bg-canvas{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  transition:opacity .5s;
+}
+[data-theme="light"] #bg-canvas{opacity:.05}
 
-  /* User grid */
-  .user-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(280px,1fr)); gap:14px; }
-  .user-card {
-    background:#161b27; border:1px solid #2a3347; border-radius:12px;
-    padding:18px; cursor:pointer; transition:border-color .2s;
-  }
-  .user-card:hover { border-color:#4f8ef7; }
-  .user-card.selected { border-color:#4f8ef7; border-width:2px; }
-  .user-top { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; }
-  .user-name { font-size:14px; font-weight:600; }
-  .status-pill { font-size:11px; padding:3px 10px; border-radius:20px; }
-  .status-online  { background:rgba(46,204,113,.15); color:#2ecc71; }
-  .status-offline { background:rgba(78,94,120,.15); color:#4e5e78; }
+/* ══ APP WRAPPER ════════════════════════════════════════════ */
+#app{position:relative;z-index:1}
 
-  /* Health score donut */
-  .health-row { display:flex; align-items:center; gap:16px; margin-bottom:14px; }
-  .health-donut { position:relative; width:64px; height:64px; }
-  .health-donut svg { width:64px; height:64px; }
-  .health-center { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-    font-size:13px; font-weight:700; }
-  .health-info { flex:1; }
-  .health-score-label { font-size:22px; font-weight:700; }
-  .health-desc { font-size:12px; color:#4e5e78; }
+/* ══ HEADER ════════════════════════════════════════════════ */
+header{
+  position:sticky;top:0;z-index:300;height:60px;
+  background:var(--blur-bg);
+  backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border);
+  padding:0 26px;
+  display:flex;align-items:center;justify-content:space-between;
+  box-shadow:0 4px 28px var(--shadow);
+  transition:background .5s,border-color .5s;
+}
+.hl{display:flex;align-items:center;gap:14px}
+.logo-w{position:relative;width:36px;height:36px}
+.logo-bg{
+  position:absolute;inset:0;border-radius:10px;
+  background:linear-gradient(135deg,var(--gold),var(--accent2));
+  animation:lglow 3.5s ease infinite;
+}
+@keyframes lglow{
+  0%,100%{box-shadow:0 0 10px var(--glow-a),0 0 20px var(--glow-a)}
+  50%    {box-shadow:0 0 18px var(--glow-p),0 0 36px var(--glow-p)}
+}
+.logo-ic{
+  position:absolute;inset:0;display:flex;
+  align-items:center;justify-content:center;
+  font-size:18px;z-index:1;
+}
+.logo-tx{font-size:15px;font-weight:700;letter-spacing:-.3px}
+.logo-sx{font-size:11px;color:var(--text2)}
+.admin-chip{
+  padding:4px 12px;border-radius:20px;
+  font-size:12px;font-weight:800;
+  background:linear-gradient(135deg,rgba(245,158,11,.15),rgba(139,92,246,.15));
+  border:1px solid rgba(245,158,11,.35);color:var(--gold);
+  animation:chipIn .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes chipIn{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+.hr{display:flex;align-items:center;gap:10px}
+#clock{font-size:13px;color:var(--text2);font-variant-numeric:tabular-nums;letter-spacing:.4px}
+.theme-btn{
+  width:40px;height:40px;background:var(--card2);
+  border:1px solid var(--border);border-radius:50%;
+  cursor:pointer;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .35s cubic-bezier(.34,1.56,.64,1);
+  position:relative;
+}
+.theme-btn:hover{
+  border-color:var(--gold);transform:scale(1.12) rotate(25deg);
+  box-shadow:0 0 16px var(--glow-a);
+}
+.theme-btn span{position:absolute;font-size:17px;transition:all .4s ease}
+[data-theme="dark"]  .t-sun {opacity:1;transform:rotate(0)}
+[data-theme="dark"]  .t-moon{opacity:0;transform:rotate(90deg)}
+[data-theme="light"] .t-sun {opacity:0;transform:rotate(-90deg)}
+[data-theme="light"] .t-moon{opacity:1;transform:rotate(0)}
+.btn-out{
+  background:none;border:1px solid var(--border2);
+  color:var(--text2);padding:7px 16px;border-radius:8px;
+  cursor:pointer;font-size:13px;font-family:inherit;transition:all .2s;
+}
+.btn-out:hover{border-color:var(--red);color:var(--red)}
 
-  /* Status bars (aggregated only — no raw CPU/RAM) */
-  .status-bar { margin-bottom:8px; }
-  .status-bar-label { display:flex; justify-content:space-between; font-size:11px;
-    color:#4e5e78; margin-bottom:3px; }
-  .bar-track { height:5px; background:#2a3347; border-radius:3px; }
-  .bar-fill  { height:5px; border-radius:3px; transition:width .5s; }
+/* ══ MAIN ═══════════════════════════════════════════════════ */
+main{padding:22px 26px}
+.page-title{font-size:18px;font-weight:800;letter-spacing:-.3px;margin-bottom:4px}
+.page-sub{font-size:13px;color:var(--text2);margin-bottom:18px}
 
-  /* Last seen */
-  .last-seen { font-size:11px; color:#4e5e78; margin-top:10px; }
+/* ══ PRIVACY NOTICE ════════════════════════════════════════ */
+.privacy-box{
+  background:rgba(59,130,246,.05);
+  border:1px solid rgba(59,130,246,.2);
+  border-radius:12px;padding:13px 18px;
+  font-size:12px;color:var(--text2);
+  margin-bottom:22px;
+  display:flex;align-items:center;gap:10px;
+  animation:fadeSlide .5s ease;
+}
+.privacy-box .pi{font-size:18px}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 
-  /* Trend chart panel */
-  .trend-panel {
-    background:#161b27; border:1px solid #2a3347; border-radius:12px;
-    padding:20px; margin-top:24px;
-  }
-  .trend-title { font-size:13px; font-weight:600; margin-bottom:14px; }
-  .privacy-note {
-    background:rgba(79,142,247,.08); border:1px solid rgba(79,142,247,.2);
-    border-radius:8px; padding:12px 16px; font-size:12px; color:#9aa5b8;
-    margin-bottom:24px;
-  }
+/* ══ SUMMARY CARDS ═════════════════════════════════════════ */
+.sgrid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:14px;margin-bottom:24px;
+}
+@media(max-width:900px){.sgrid{grid-template-columns:repeat(2,1fr)}}
+.scard{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:20px 18px;
+  position:relative;overflow:hidden;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);
+  cursor:default;
+}
+.scard::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  opacity:0;transition:opacity .3s;
+}
+.scard:nth-child(1)::before{background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.scard:nth-child(2)::before{background:linear-gradient(90deg,transparent,var(--green),transparent)}
+.scard:nth-child(3)::before{background:linear-gradient(90deg,transparent,var(--red),transparent)}
+.scard:nth-child(4)::before{background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+.scard:hover{transform:translateY(-5px);box-shadow:0 14px 36px var(--shadow)}
+.scard:hover::before{opacity:1}
+.scard .sglow{
+  position:absolute;bottom:-30px;left:50%;transform:translateX(-50%);
+  width:80px;height:40px;border-radius:50%;filter:blur(18px);
+  opacity:0;pointer-events:none;transition:opacity .4s;
+}
+.scard:hover .sglow{opacity:.5}
+.scard:nth-child(1) .sglow{background:var(--accent)}
+.scard:nth-child(2) .sglow{background:var(--green)}
+.scard:nth-child(3) .sglow{background:var(--red)}
+.scard:nth-child(4) .sglow{background:var(--gold)}
+.slabel{
+  font-size:11px;color:var(--text2);
+  text-transform:uppercase;letter-spacing:.7px;
+  font-weight:800;margin-bottom:10px;
+}
+.sval{
+  font-size:36px;font-weight:900;letter-spacing:-1px;
+  animation:numIn .6s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes numIn{from{opacity:0;transform:scale(.8) translateY(8px)}to{opacity:1;transform:none}}
+.sdesc{font-size:12px;color:var(--dim);margin-top:5px}
+
+/* ══ USER GRID ══════════════════════════════════════════════ */
+.ugrid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(290px,1fr));
+  gap:14px;
+}
+.ucard{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:18px;cursor:pointer;
+  position:relative;overflow:hidden;
+  transition:all .3s cubic-bezier(.34,1.56,.64,1);
+  animation:cardIn .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes cardIn{
+  from{opacity:0;transform:translateY(16px) scale(.97)}
+  to  {opacity:1;transform:none}
+}
+.ucard::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--card-shine,var(--accent)),transparent);
+  opacity:0;transition:opacity .3s;
+}
+.ucard:hover{
+  border-color:var(--accent);
+  transform:translateY(-5px);
+  box-shadow:0 14px 40px var(--glow-b);
+}
+.ucard:hover::before{opacity:1}
+.ucard.sel{
+  border-color:var(--gold);border-width:2px;
+  box-shadow:0 10px 32px var(--glow-a);
+}
+.ucard.sel::before{
+  background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  opacity:1;
+}
+/* Shimmer sweep on hover */
+.ucard::after{
+  content:'';position:absolute;top:0;left:-100%;width:40%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.04),transparent);
+  transition:none;pointer-events:none;
+}
+.ucard:hover::after{
+  animation:cardSweep .6s ease forwards;
+}
+@keyframes cardSweep{
+  0%  {left:-100%}
+  100%{left:150%}
+}
+
+.utop{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+.uname{font-size:14px;font-weight:800;display:flex;align-items:center;gap:7px}
+.uavatar{
+  width:28px;height:28px;border-radius:50%;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;color:#fff;
+  box-shadow:0 2px 8px var(--glow-b);
+  flex-shrink:0;
+}
+.pill{
+  font-size:11px;padding:3px 10px;border-radius:20px;font-weight:700;
+}
+.p-on {background:rgba(16,185,129,.12);color:var(--green);border:1px solid rgba(16,185,129,.25)}
+.p-off{background:rgba(45,63,90,.2);color:var(--dim);border:1px solid var(--border)}
+
+/* ══ HEALTH DONUT ═══════════════════════════════════════════ */
+.hrow{display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.hdonut{position:relative;width:72px;height:72px;flex-shrink:0}
+.hdonut svg{width:72px;height:72px}
+.hcenter{
+  position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:14px;font-weight:900;
+  transition:color .5s;
+  text-shadow:0 0 12px currentColor;
+}
+.hinfo{flex:1}
+.hnum2{font-size:26px;font-weight:900;letter-spacing:-1px;transition:color .5s}
+.hdesc2{font-size:12px;color:var(--text2)}
+
+/* Health progress bar */
+.hbar-track{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin-top:10px}
+.hbar-fill{
+  height:100%;border-radius:3px;
+  transition:width .8s cubic-bezier(.34,1.56,.64,1),background .5s;
+  position:relative;overflow:hidden;
+}
+.hbar-fill::after{
+  content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);
+  animation:barShimmer 2.2s ease infinite;
+}
+@keyframes barShimmer{0%{left:-100%}100%{left:100%}}
+
+.ulast{font-size:11px;color:var(--dim);margin-top:8px}
+
+/* ML indicator */
+.ml-tag{
+  display:inline-flex;align-items:center;gap:4px;
+  font-size:10px;font-weight:700;padding:2px 8px;
+  border-radius:20px;
+  background:rgba(59,130,246,.1);color:var(--accent);
+  border:1px solid rgba(59,130,246,.2);
+  margin-top:6px;
+}
+
+/* ══ TREND PANEL ════════════════════════════════════════════ */
+.trend-panel{
+  background:var(--card);border:1px solid var(--border);
+  border-radius:18px;padding:22px;margin-top:22px;
+  display:none;
+  animation:panelIn .4s cubic-bezier(.34,1.56,.64,1);
+  transition:background .5s,border-color .5s;
+}
+@keyframes panelIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.trend-hdr{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:16px;
+}
+.trend-title{font-size:14px;font-weight:800}
+.trend-close{
+  background:none;border:1px solid var(--border);color:var(--text2);
+  width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;
+  display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.trend-close:hover{border-color:var(--red);color:var(--red)}
+
+/* ══ STATUS BAR ════════════════════════════════════════════ */
+.sbar{
+  position:sticky;bottom:0;z-index:200;
+  background:var(--blur-bg);backdrop-filter:blur(16px);
+  border-top:1px solid var(--border);padding:7px 26px;
+  display:flex;align-items:center;justify-content:space-between;
+  font-size:11px;color:var(--dim);transition:background .5s;
+}
+.sdot{
+  width:7px;height:7px;border-radius:50%;display:inline-block;
+  margin-right:6px;background:var(--green);
+  box-shadow:0 0 8px var(--green);animation:sdotP 2s ease infinite;
+}
+.sdot.off{background:var(--dim);box-shadow:none;animation:none}
+@keyframes sdotP{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.8)}}
+
+/* ══ LOADING ════════════════════════════════════════════════ */
+.lov{
+  position:fixed;inset:0;z-index:9999;background:var(--bg);
+  display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:18px;transition:opacity .7s;
+}
+.lov.gone{opacity:0;pointer-events:none}
+.lov-logo{font-size:42px;animation:lovF 2s ease infinite}
+@keyframes lovF{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.05)}}
+.lov-ring{
+  width:56px;height:56px;border-radius:50%;
+  border:3px solid var(--border);
+  border-top-color:var(--gold);border-right-color:var(--accent2);
+  animation:spin .85s linear infinite;
+  box-shadow:0 0 24px var(--glow-a);
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lov-txt{font-size:14px;color:var(--text2);letter-spacing:.3px}
+.lov-dots span{
+  display:inline-block;width:6px;height:6px;
+  background:var(--gold);border-radius:50%;margin:0 2px;
+  animation:dB .8s ease infinite;
+}
+.lov-dots span:nth-child(2){animation-delay:.15s}
+.lov-dots span:nth-child(3){animation-delay:.3s}
+@keyframes dB{0%,100%{transform:translateY(0);opacity:.4}50%{transform:translateY(-8px);opacity:1}}
+
+/* ══ TOASTS ════════════════════════════════════════════════ */
+.twrap{
+  position:fixed;top:72px;right:20px;z-index:1000;
+  display:flex;flex-direction:column;gap:8px;pointer-events:none;
+}
+.toast{
+  background:var(--blur-bg);backdrop-filter:blur(20px);
+  border:1px solid var(--border2);border-radius:12px;
+  padding:12px 16px;font-size:13px;color:var(--text);
+  box-shadow:0 10px 32px var(--shadow);
+  display:flex;align-items:center;gap:10px;
+  min-width:280px;border-left:3px solid var(--accent);
+  pointer-events:all;
+  animation:tIn .4s cubic-bezier(.34,1.56,.64,1);
+}
+.toast.ok{border-left-color:var(--green)}
+.toast.wa{border-left-color:var(--amber)}
+.toast.cr{border-left-color:var(--red)}
+@keyframes tIn {from{opacity:0;transform:translateX(28px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes tOut{from{opacity:1}to{opacity:0;transform:translateX(28px)}}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
 
+<!-- Background -->
+<canvas id="bg-canvas"></canvas>
+
+<div id="app">
+
+<!-- LOADING -->
+<div class="lov" id="lov">
+  <div class="lov-logo">👑</div>
+  <div class="lov-ring"></div>
+  <div class="lov-txt">Loading admin panel…</div>
+  <div class="lov-dots"><span></span><span></span><span></span></div>
+</div>
+
+<!-- TOASTS -->
+<div class="twrap" id="twrap"></div>
+
+<!-- HEADER -->
 <header>
-  <div style="display:flex;align-items:center;gap:12px;">
-    <span style="font-size:22px">🖥</span>
-    <span class="logo-text">AI Smart Resource Manager</span>
-    <span class="badge-admin">ADMIN — {{ username }}</span>
+  <div class="hl">
+    <div class="logo-w">
+      <div class="logo-bg"></div>
+      <div class="logo-ic">👑</div>
+    </div>
+    <div>
+      <div class="logo-tx">AI Resource Manager</div>
+      <div class="logo-sx">Admin Control Panel</div>
+    </div>
+    <span class="admin-chip">ADMIN — {{ username }}</span>
   </div>
-  <div style="display:flex;align-items:center;gap:16px;">
+  <div class="hr">
     <span id="clock"></span>
-    <button class="btn-logout" onclick="location.href='/logout'">Sign Out</button>
+    <button class="theme-btn" onclick="toggleTheme()" title="Toggle theme">
+      <span class="t-sun">☀️</span>
+      <span class="t-moon">🌙</span>
+    </button>
+    <button class="btn-out" onclick="location.href='/logout'">Sign Out</button>
   </div>
 </header>
 
+<!-- MAIN -->
 <main>
-  <h2>Admin Overview</h2>
-  <p class="sub">Monitor all connected users. Health scores and status only — process details are private to each user.</p>
+  <div class="page-title">Admin Overview</div>
+  <p class="page-sub">Monitor all connected users in real time. Health scores and online status only.</p>
 
-  <div class="privacy-note">
-    Privacy policy: This admin view shows only aggregated health scores and online status.
-    Individual CPU/RAM raw values, running processes, and recommendations are
-    visible only to the respective user on their own dashboard.
+  <div class="privacy-box">
+    <span class="pi">🔒</span>
+    <span>Privacy policy: This panel shows only aggregated health scores and online status.
+    Individual CPU/RAM values, running processes, and recommendations are visible
+    only to each user on their own private dashboard.</span>
   </div>
 
-  <!-- Summary row -->
-  <div class="summary-grid">
-    <div class="sum-card">
-      <div class="sum-label">Total Users</div>
-      <div class="sum-val" id="total-users">—</div>
-      <div class="sum-desc">registered accounts</div>
+  <!-- Summary cards -->
+  <div class="sgrid">
+    <div class="scard">
+      <div class="slabel">👥 Total Users</div>
+      <div class="sval" id="s-total">—</div>
+      <div class="sdesc">registered accounts</div>
+      <div class="sglow"></div>
     </div>
-    <div class="sum-card">
-      <div class="sum-label">Online Now</div>
-      <div class="sum-val" style="color:#2ecc71" id="online-count">—</div>
-      <div class="sum-desc">active in last 60s</div>
+    <div class="scard">
+      <div class="slabel">🟢 Online Now</div>
+      <div class="sval" style="color:var(--green)" id="s-online">—</div>
+      <div class="sdesc">active in last 60s</div>
+      <div class="sglow"></div>
     </div>
-    <div class="sum-card">
-      <div class="sum-label">Critical</div>
-      <div class="sum-val" style="color:#e74c3c" id="crit-count">—</div>
-      <div class="sum-desc">health score below 40</div>
+    <div class="scard">
+      <div class="slabel">🔴 Critical</div>
+      <div class="sval" style="color:var(--red)" id="s-crit">—</div>
+      <div class="sdesc">health score below 40</div>
+      <div class="sglow"></div>
     </div>
-    <div class="sum-card">
-      <div class="sum-label">Avg Health</div>
-      <div class="sum-val" style="color:#f7b731" id="avg-health">—</div>
-      <div class="sum-desc">across online users</div>
+    <div class="scard">
+      <div class="slabel">⭐ Avg Health</div>
+      <div class="sval" style="color:var(--gold)" id="s-avg">—</div>
+      <div class="sdesc">across online users</div>
+      <div class="sglow"></div>
     </div>
   </div>
 
   <!-- User cards -->
-  <div class="user-grid" id="user-grid">
-    <p style="color:#4e5e78; font-size:14px;">Loading users…</p>
+  <div class="ugrid" id="ugrid">
+    <p style="color:var(--dim);font-size:14px">Loading users…</p>
   </div>
 
-  <!-- Health trend (selected user) -->
-  <div class="trend-panel" id="trend-panel" style="display:none">
-    <div class="trend-title" id="trend-title">Health Score Trend</div>
-    <canvas id="trendChart" style="max-height:200px;"></canvas>
+  <!-- Trend panel -->
+  <div class="trend-panel" id="tpanel">
+    <div class="trend-hdr">
+      <div class="trend-title" id="ttitle">Health Score Trend</div>
+      <button class="trend-close" onclick="closeTrend()" title="Close">✕</button>
+    </div>
+    <canvas id="trendChart" style="max-height:200px"></canvas>
   </div>
 </main>
 
+<!-- STATUS BAR -->
+<div class="sbar">
+  <div><span class="sdot" id="sdot"></span><span id="stxt">Connecting…</span></div>
+  <span id="srgt">—</span>
+</div>
+
+</div><!-- #app -->
+
 <script>
-let trendChart = null;
-let selectedUid = null;
-
-function updateClock() {
-  document.getElementById('clock').textContent =
-    new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
-}
-setInterval(updateClock, 1000); updateClock();
-
-function healthColor(score) {
-  if (score == null) return '#4e5e78';
-  if (score >= 70) return '#2ecc71';
-  if (score >= 40) return '#f39c12';
-  return '#e74c3c';
-}
-
-function healthDesc(score) {
-  if (score == null) return 'No data';
-  if (score >= 70) return 'Healthy';
-  if (score >= 40) return 'Needs attention';
-  return 'Critical';
-}
-
-function makeDonut(score) {
-  if (score == null) return '';
-  const C = 2 * Math.PI * 26;
-  const off = C - (score / 100) * C;
-  const col = healthColor(score);
-  return `<svg viewBox="0 0 64 64">
-    <circle cx="32" cy="32" r="26" fill="none" stroke="#2a3347" stroke-width="7"/>
-    <circle cx="32" cy="32" r="26" fill="none" stroke="${col}" stroke-width="7"
-      stroke-dasharray="${C}" stroke-dashoffset="${off}"
-      stroke-linecap="round" transform="rotate(-90 32 32)"/>
-  </svg>`;
-}
-
-async function fetchUsers() {
-  const r = await fetch('/api/admin/users');
-  const users = await r.json();
-
-  const online = users.filter(u => u.online);
-  const crits  = users.filter(u => u.status === 'critical');
-  const avgH   = online.length
-    ? (online.reduce((s,u) => s + (u.health_score||0), 0) / online.length).toFixed(1)
-    : '—';
-
-  document.getElementById('total-users').textContent = users.length;
-  document.getElementById('online-count').textContent = online.length;
-  document.getElementById('crit-count').textContent = crits.length;
-  document.getElementById('avg-health').textContent = avgH;
-
-  document.getElementById('user-grid').innerHTML = users.length
-    ? users.map(u => userCard(u)).join('')
-    : '<p style="color:#4e5e78;font-size:14px;">No users found.</p>';
-}
-
-function userCard(u) {
-  const hs   = u.health_score;
-  const col  = healthColor(hs);
-  const desc = healthDesc(hs);
-  const selected = u.id === selectedUid ? ' selected' : '';
-
-  // Health bar (0-100 derived score only — not raw CPU/RAM)
-  const barW = hs != null ? hs.toFixed(0) : 0;
-
-  return `<div class="user-card${selected}" onclick="selectUser(${u.id},'${u.username}')">
-    <div class="user-top">
-      <span class="user-name">👤 ${u.username}</span>
-      <span class="status-pill ${u.online ? 'status-online' : 'status-offline'}">
-        ${u.online ? '● Online' : '○ Offline'}
-      </span>
-    </div>
-
-    <div class="health-row">
-      <div class="health-donut">
-        ${makeDonut(hs)}
-        <div class="health-center" style="color:${col}">${hs != null ? hs.toFixed(0) : '—'}</div>
-      </div>
-      <div class="health-info">
-        <div class="health-score-label" style="color:${col}">${hs != null ? hs.toFixed(1) : '—'}</div>
-        <div class="health-desc">${desc}</div>
-      </div>
-    </div>
-
-    <div class="status-bar">
-      <div class="status-bar-label"><span>System health</span><span>${barW}%</span></div>
-      <div class="bar-track">
-        <div class="bar-fill" style="width:${barW}%; background:${col}"></div>
-      </div>
-    </div>
-
-    <div class="last-seen">Last seen: ${u.last_seen}</div>
-  </div>`;
-}
-
-async function selectUser(uid, username) {
-  selectedUid = uid;
-  fetchUsers();   // re-render to show selected state
-
-  document.getElementById('trend-panel').style.display = 'block';
-  document.getElementById('trend-title').textContent =
-    `Health Score Trend — ${username} (last 60 readings)`;
-
-  const r = await fetch(`/api/admin/user/${uid}/trend`);
-  const rows = await r.json();
-
-  const labels = rows.map(r => r.timestamp);
-  const data   = rows.map(r => r.health_score);
-
-  if (trendChart) trendChart.destroy();
-  const ctx = document.getElementById('trendChart').getContext('2d');
-  trendChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels,
-      datasets: [{
-        label: 'Health Score',
-        data,
-        borderColor: '#f7b731',
-        borderWidth: 2,
-        fill: true,
-        backgroundColor: 'rgba(247,183,49,0.08)',
-        pointRadius: 0,
-        tension: .4,
-      }]
-    },
-    options: {
-      responsive: true, animation: false,
-      scales: {
-        y: { min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78'} },
-        x: { grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:10, maxRotation:0} }
-      },
-      plugins: {
-        legend: { labels:{color:'#9aa5b8', font:{size:12}} },
-        annotation: {
-          annotations: {
-            good:  { type:'line', yMin:70, yMax:70, borderColor:'rgba(46,204,113,.3)', borderWidth:1, borderDash:[4,4] },
-            warn:  { type:'line', yMin:40, yMax:40, borderColor:'rgba(243,156,18,.3)', borderWidth:1, borderDash:[4,4] },
-          }
+// ══ BACKGROUND PARTICLES ══════════════════════════════════
+(function(){
+  const cv=document.getElementById('bg-canvas');
+  const ctx=cv.getContext('2d');
+  let pts=[],W=0,H=0,mouse={x:-1000,y:-1000};
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight}
+  resize();
+  window.addEventListener('resize',resize);
+  window.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});
+  for(let i=0;i<60;i++) pts.push({
+    x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.6+.4,
+    vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,
+    base:Math.random()*.5+.1
+  });
+  function gc(){
+    const t=document.documentElement.getAttribute('data-theme');
+    return t==='light'?[217,119,6]:[245,158,11];
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const [r,g,b]=gc();
+    pts.forEach(p=>{
+      const dx=p.x-mouse.x,dy=p.y-mouse.y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<100){p.vx+=dx/d*.06;p.vy+=dy/d*.06}
+      const s=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+      if(s>.8){p.vx=p.vx/s*.8;p.vy=p.vy/s*.8}
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0)p.x=W;if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H;if(p.y>H)p.y=0;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${r},${g},${b},${p.base+.2})`;ctx.fill();
+    });
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x,dy=pts[i].y-pts[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<150){
+          ctx.beginPath();ctx.moveTo(pts[i].x,pts[i].y);ctx.lineTo(pts[j].x,pts[j].y);
+          ctx.strokeStyle=`rgba(${r},${g},${b},${(1-d/150)*.14})`;
+          ctx.lineWidth=.7;ctx.stroke();
         }
       }
     }
-  });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
 
-  document.getElementById('trend-panel').scrollIntoView({behavior:'smooth'});
+// ══ THEME ═════════════════════════════════════════════════
+(function(){
+  const s=localStorage.getItem('theme')||'dark';
+  document.documentElement.setAttribute('data-theme',s);
+})();
+function toggleTheme(){
+  const h=document.documentElement;
+  const d=h.getAttribute('data-theme')==='dark';
+  h.setAttribute('data-theme',d?'light':'dark');
+  localStorage.setItem('theme',d?'light':'dark');
+  if(tChart) rebuildTrend();
 }
 
-fetchUsers();
-setInterval(fetchUsers, 5000);
+// ══ CLOCK ════════════════════════════════════════════════
+function tick(){
+  document.getElementById('clock').textContent=
+    new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(tick,1000);tick();
+
+// ══ TOAST ════════════════════════════════════════════════
+function toast(msg,type='info',dur=4000){
+  const w=document.getElementById('twrap');
+  const t=document.createElement('div');
+  const ic=type==='ok'?'✅':type==='wa'?'⚠️':type==='cr'?'🔴':'ℹ️';
+  t.className='toast '+type;
+  t.innerHTML=`<span style="font-size:17px">${ic}</span><span>${msg}</span>`;
+  w.appendChild(t);
+  setTimeout(()=>{t.style.animation='tOut .35s ease forwards';setTimeout(()=>t.remove(),350)},dur);
+}
+
+// ══ CSS VAR ═══════════════════════════════════════════════
+function cv(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
+
+// ══ HELPERS ══════════════════════════════════════════════
+function hCol(s){
+  if(s==null)return cv('--dim');
+  if(s>=70)return cv('--green');
+  if(s>=40)return cv('--amber');
+  return cv('--red');
+}
+function hDesc(s){
+  if(s==null)return'No data';
+  if(s>=70)return'✓ Healthy';
+  if(s>=40)return'⚠ Needs attention';
+  return'🔴 Critical';
+}
+
+// ══ COUNT UP ══════════════════════════════════════════════
+function countUp(el,from,to,dur=700){
+  const s=performance.now();
+  const isFloat=String(to).includes('.');
+  (function f(now){
+    const t=Math.min((now-s)/dur,1);
+    const e=t<.5?2*t*t:-1+(4-2*t)*t;
+    const v=from+(to-from)*e;
+    el.textContent=isFloat?v.toFixed(1):Math.round(v);
+    if(t<1)requestAnimationFrame(f);
+  })(performance.now());
+}
+
+// ══ DONUT SVG ════════════════════════════════════════════
+function makeDonut(score,uid){
+  if(score==null)return'<svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="28" fill="none" stroke="'+cv('--border')+'" stroke-width="8"/></svg>';
+  const C=2*Math.PI*28;
+  const off=C-(Math.min(score,100)/100)*C;
+  const col=hCol(score);
+  return`<svg viewBox="0 0 72 72">
+    <defs><filter id="dg${uid}">
+      <feGaussianBlur stdDeviation="2" result="cb"/>
+      <feMerge><feMergeNode in="cb"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter></defs>
+    <circle cx="36" cy="36" r="28" fill="none" stroke="${cv('--border')}" stroke-width="8"/>
+    <circle cx="36" cy="36" r="28" fill="none" stroke="${col}" stroke-width="8"
+      opacity=".15" stroke-dasharray="${C}" stroke-dashoffset="0"
+      transform="rotate(-90 36 36)"/>
+    <circle id="arc${uid}" cx="36" cy="36" r="28" fill="none"
+      stroke="${col}" stroke-width="8"
+      stroke-dasharray="${C}" stroke-dashoffset="${C}"
+      stroke-linecap="round" transform="rotate(-90 36 36)"
+      style="transition:stroke-dashoffset .9s cubic-bezier(.34,1.56,.64,1)"
+      filter="url(#dg${uid})"/>
+  </svg>`;
+}
+
+function animateDonut(uid,score){
+  const C=2*Math.PI*28;
+  const off=C-(Math.min(score||0,100)/100)*C;
+  setTimeout(()=>{
+    const arc=document.getElementById('arc'+uid);
+    if(arc) arc.style.strokeDashoffset=off;
+  },80);
+}
+
+// ══ USER CARD RENDER ═════════════════════════════════════
+let prevSummary={total:null,online:null,crit:null,avg:null};
+
+function renderUsers(users){
+  // Summary
+  const online=users.filter(u=>u.online);
+  const crits=users.filter(u=>u.status==='critical');
+  const avgH=online.length
+    ?(online.reduce((s,u)=>s+(u.health_score||0),0)/online.length)
+    :null;
+
+  const sTotal=document.getElementById('s-total');
+  const sOnline=document.getElementById('s-online');
+  const sCrit=document.getElementById('s-crit');
+  const sAvg=document.getElementById('s-avg');
+
+  if(prevSummary.total!==users.length) countUp(sTotal,prevSummary.total||0,users.length,500);
+  if(prevSummary.online!==online.length) countUp(sOnline,prevSummary.online||0,online.length,500);
+  if(prevSummary.crit!==crits.length) countUp(sCrit,prevSummary.crit||0,crits.length,500);
+  if(avgH!=null){
+    const prev=prevSummary.avg||0;
+    sAvg.textContent=avgH.toFixed(1);
+  } else sAvg.textContent='—';
+
+  prevSummary={total:users.length,online:online.length,crit:crits.length,avg:avgH};
+
+  // Status
+  document.getElementById('sdot').className='sdot';
+  document.getElementById('stxt').textContent=
+    `Connected · ${users.length} users · ${online.length} online`;
+  document.getElementById('srgt').textContent=
+    `Last update: ${new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'})}`;
+
+  // Cards
+  const grid=document.getElementById('ugrid');
+  if(!users.length){
+    grid.innerHTML='<p style="color:var(--dim);font-size:14px;grid-column:1/-1">No users registered yet.</p>';
+    return;
+  }
+
+  // Get current scroll to avoid jump
+  const scrollY=window.scrollY;
+
+  grid.innerHTML=users.map((u,i)=>{
+    const col=hCol(u.health_score);
+    const hs=u.health_score;
+    const barW=hs!=null?Math.min(hs,100).toFixed(0):0;
+    const isSel=u.id===selUid;
+    const init=u.username.charAt(0).toUpperCase();
+    return`<div class="ucard${isSel?' sel':''}"
+        onclick="selectUser(${u.id},'${u.username}')"
+        style="animation-delay:${i*60}ms;--card-shine:${col}">
+      <div class="utop">
+        <div class="uname">
+          <div class="uavatar">${init}</div>
+          ${u.username}
+        </div>
+        <span class="pill ${u.online?'p-on':'p-off'}">
+          ${u.online?'● Online':'○ Offline'}
+        </span>
+      </div>
+
+      <div class="hrow">
+        <div class="hdonut">
+          ${makeDonut(hs,u.id)}
+          <div class="hcenter" style="color:${col}">${hs!=null?Math.round(hs):'—'}</div>
+        </div>
+        <div class="hinfo">
+          <div class="hnum2" style="color:${col}">${hs!=null?hs.toFixed(1):'—'}</div>
+          <div class="hdesc2">${hDesc(hs)}</div>
+          ${u.ml_predicted?'<div class="ml-tag">🤖 ML prediction active</div>':''}
+        </div>
+      </div>
+
+      <div class="hbar-track">
+        <div class="hbar-fill" id="bar${u.id}"
+          style="width:0%;background:${col}"></div>
+      </div>
+
+      <div class="ulast">Last seen: ${u.last_seen}</div>
+    </div>`;
+  }).join('');
+
+  // Animate donuts and bars after render
+  requestAnimationFrame(()=>{
+    users.forEach(u=>{
+      if(u.health_score!=null){
+        animateDonut(u.id,u.health_score);
+        const bar=document.getElementById('bar'+u.id);
+        if(bar){
+          setTimeout(()=>{
+            bar.style.width=Math.min(u.health_score,100)+'%';
+          },100);
+        }
+      }
+    });
+  });
+
+  window.scrollTo({top:scrollY,behavior:'instant'});
+}
+
+// ══ TREND CHART ════════════════════════════════════════════
+let tChart=null,selUid=null;
+
+function cColors(){
+  const t=document.documentElement.getAttribute('data-theme');
+  return{
+    grid:t==='dark'?'#0d1525':'#dde6f5',
+    tick:t==='dark'?'#2d3f5a':'#94a8c0',
+    bg:  t==='dark'?'rgba(13,21,37,.95)':'rgba(255,255,255,.95)',
+    txt: t==='dark'?'#e2e8f4':'#0f1e35',
+    sub: t==='dark'?'#7b8fb0':'#445070',
+  };
+}
+
+function rebuildTrend(){
+  if(!tChart)return;
+  const c=cColors();
+  tChart.options.scales.y.grid.color=c.grid;
+  tChart.options.scales.y.ticks.color=c.tick;
+  tChart.options.scales.x.ticks.color=c.tick;
+  tChart.options.plugins.legend.labels.color=c.tick;
+  tChart.update();
+}
+
+async function selectUser(uid,uname){
+  selUid=uid;
+
+  // Show trend panel
+  const tp=document.getElementById('tpanel');
+  tp.style.display='block';
+  document.getElementById('ttitle').textContent=
+    `Health Score Trend — ${uname} (last 60 readings)`;
+
+  // Fetch trend data
+  const r=await fetch(`/api/admin/user/${uid}/trend`);
+  const rows=await r.json();
+  const labels=rows.map(r=>r.timestamp);
+  const data=rows.map(r=>r.health_score);
+
+  if(tChart){tChart.destroy();tChart=null;}
+
+  const c=cColors();
+  tChart=new Chart(document.getElementById('trendChart').getContext('2d'),{
+    type:'line',
+    data:{labels,datasets:[{
+      label:'Health Score',data,
+      borderColor:cv('--gold'),borderWidth:2.2,
+      fill:true,
+      backgroundColor:'rgba(245,158,11,.07)',
+      pointRadius:0,tension:.4,
+    }]},
+    options:{
+      responsive:true,
+      animation:{duration:700,easing:'easeInOutQuart'},
+      scales:{
+        y:{min:0,max:100,
+          grid:{color:c.grid},ticks:{color:c.tick,callback:v=>v+'%'},
+          border:{dash:[4,4]}
+        },
+        x:{grid:{display:false},ticks:{color:c.tick,maxTicksLimit:10,maxRotation:0}}
+      },
+      plugins:{
+        legend:{labels:{color:c.tick,font:{size:12}}},
+        tooltip:{
+          backgroundColor:c.bg,borderColor:cv('--border'),borderWidth:1,
+          titleColor:c.txt,bodyColor:c.sub,padding:12,cornerRadius:10,
+          callbacks:{label:ctx=>`Health: ${ctx.parsed.y.toFixed(1)}%`}
+        }
+      },
+      interaction:{intersect:false,mode:'index'}
+    }
+  });
+
+  tp.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function closeTrend(){
+  const tp=document.getElementById('tpanel');
+  tp.style.animation='none';
+  tp.style.opacity='0';
+  tp.style.transform='translateY(12px)';
+  setTimeout(()=>{
+    tp.style.display='none';
+    tp.style.opacity='';
+    tp.style.transform='';
+    tp.style.animation='';
+    selUid=null;
+  },300);
+  if(tChart){tChart.destroy();tChart=null;}
+}
+
+// ══ FETCH USERS ════════════════════════════════════════════
+async function fetchUsers(){
+  try{
+    const r=await fetch('/api/admin/users');
+    const users=await r.json();
+    renderUsers(users);
+
+    // Alert if anyone critical
+    const crit=users.filter(u=>u.online&&u.status==='critical');
+    if(crit.length>0){
+      document.getElementById('sdot').style.background=cv('--red');
+      document.getElementById('sdot').style.boxShadow=`0 0 8px ${cv('--red')}`;
+    } else {
+      document.getElementById('sdot').style.background='';
+      document.getElementById('sdot').style.boxShadow='';
+    }
+  }catch(e){
+    document.getElementById('sdot').className='sdot off';
+    document.getElementById('stxt').textContent='Connection error — retrying…';
+  }
+}
+
+// ══ INIT ══════════════════════════════════════════════════
+fetchUsers().then(()=>{
+  const ov=document.getElementById('lov');
+  ov.classList.add('gone');
+  setTimeout(()=>ov.remove(),700);
+  toast('Admin panel ready','ok',2500);
+});
+setInterval(fetchUsers,5000);
 </script>
 </body>
 </html>

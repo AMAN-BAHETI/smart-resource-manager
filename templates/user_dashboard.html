@@ -1,517 +1,1328 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dashboard — AI Smart Resource Manager</title>
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AI Resource Manager</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <style>
-  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  :root {
-    --bg:      #0e1117;
-    --card:    #161b27;
-    --border:  #2a3347;
-    --border2: #3a4a66;
-    --accent:  #4f8ef7;
-    --accent2: #7c6af7;
-    --accent3: #00c9a7;
-    --amber:   #f7b731;
-    --text:    #e8eaf0;
-    --text2:   #9aa5b8;
-    --dim:     #4e5e78;
-    --ok:      #2ecc71;
-    --warn:    #f39c12;
-    --crit:    #e74c3c;
-  }
-  body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--text); }
-  header {
-    background:#1a2235; border-bottom:1px solid var(--border);
-    padding:0 24px; height:52px;
-    display:flex; align-items:center; justify-content:space-between;
-    position:sticky; top:0; z-index:100;
-  }
-  .header-left { display:flex; align-items:center; gap:12px; }
-  .logo-text { font-size:15px; font-weight:600; }
-  .badge { font-size:11px; padding:3px 8px; border-radius:20px; }
-  .badge-user { background:rgba(79,142,247,.15); color:var(--accent); border:1px solid rgba(79,142,247,.3); }
-  .header-right { display:flex; align-items:center; gap:16px; }
-  #clock { font-size:13px; color:var(--text2); }
-  .btn-logout { background:none; border:1px solid var(--border2); color:var(--text2);
-    padding:6px 14px; border-radius:8px; cursor:pointer; font-size:13px; }
-  .btn-logout:hover { border-color:var(--crit); color:var(--crit); }
+/* ══════════════════════════════════════════
+   DARK THEME
+══════════════════════════════════════════ */
+:root {
+  --bg:        #05080f;
+  --bg2:       #080d18;
+  --card:      #0d1525;
+  --card2:     #111d30;
+  --border:    #1a2a42;
+  --border2:   #243650;
+  --accent:    #3b82f6;
+  --accent2:   #8b5cf6;
+  --accent3:   #06b6d4;
+  --green:     #10b981;
+  --amber:     #f59e0b;
+  --red:       #ef4444;
+  --text:      #e2e8f4;
+  --text2:     #7b8fb0;
+  --dim:       #2d3f5a;
+  --shadow:    rgba(0,0,0,0.6);
+  --glow-b:    rgba(59,130,246,0.25);
+  --glow-p:    rgba(139,92,246,0.25);
+  --glow-c:    rgba(6,182,212,0.2);
+  --glow-g:    rgba(245,158,11,0.2);
+  --blur-bg:   rgba(5,8,15,0.75);
+}
+/* ══════════════════════════════════════════
+   LIGHT THEME
+══════════════════════════════════════════ */
+[data-theme="light"] {
+  --bg:        #f0f4fb;
+  --bg2:       #e8eef8;
+  --card:      #ffffff;
+  --card2:     #f5f8ff;
+  --border:    #d0dced;
+  --border2:   #b8cce0;
+  --accent:    #2563eb;
+  --accent2:   #7c3aed;
+  --accent3:   #0891b2;
+  --green:     #059669;
+  --amber:     #d97706;
+  --red:       #dc2626;
+  --text:      #0f1e35;
+  --text2:     #445070;
+  --dim:       #94a8c0;
+  --shadow:    rgba(20,50,100,0.12);
+  --glow-b:    rgba(37,99,235,0.08);
+  --glow-p:    rgba(124,58,237,0.08);
+  --glow-c:    rgba(8,145,178,0.08);
+  --glow-g:    rgba(217,119,6,0.08);
+  --blur-bg:   rgba(240,244,251,0.85);
+}
 
-  /* NAV TABS */
-  nav { background:var(--card); border-bottom:1px solid var(--border); padding:0 24px; display:flex; gap:4px; }
-  .nav-tab {
-    padding:12px 18px; font-size:13px; color:var(--text2); cursor:pointer;
-    border-bottom:2px solid transparent; transition:.2s;
-  }
-  .nav-tab.active { color:var(--accent); border-bottom-color:var(--accent); }
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+  transition: background .5s, color .5s;
+}
 
-  /* PANELS */
-  .panel { display:none; padding:20px 24px; }
-  .panel.active { display:block; }
+/* ══ SCROLLBAR ══════════════════════════════════════════════ */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
 
-  /* GAUGE GRID */
-  .gauge-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:18px; }
-  @media(max-width:900px){ .gauge-grid{ grid-template-columns:repeat(2,1fr); } }
-  .gauge-card {
-    background:var(--card); border:1px solid var(--border); border-radius:12px;
-    padding:18px; text-align:center;
-  }
-  .gauge-label { font-size:11px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; margin-bottom:10px; }
-  .gauge-ring { width:90px; height:90px; margin:0 auto 10px; position:relative; }
-  .gauge-ring svg { width:90px; height:90px; transform:rotate(-90deg); }
-  .gauge-ring circle { fill:none; stroke-width:8; }
-  .gauge-ring .track { stroke:var(--border2); }
-  .gauge-ring .prog { stroke-linecap:round; transition:stroke-dashoffset .6s ease; }
-  .gauge-center {
-    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
-    font-size:16px; font-weight:700;
-  }
-  .gauge-sub { font-size:11px; color:var(--dim); }
+/* ══ ANIMATED BG ════════════════════════════════════════════ */
+#bg-canvas {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none;
+  transition: opacity .5s;
+}
+[data-theme="light"] #bg-canvas { opacity: .06; }
 
-  /* TWO-COLUMN MAIN AREA */
-  .main-grid { display:grid; grid-template-columns:1fr 340px; gap:14px; }
-  @media(max-width:1100px){ .main-grid{ grid-template-columns:1fr; } }
+/* ══ APP WRAPPER ════════════════════════════════════════════ */
+#app { position: relative; z-index: 1; }
 
-  /* CHART CARD */
-  .chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
-  .card-title { font-size:13px; font-weight:600; color:var(--text); margin-bottom:14px; }
-  canvas { max-height:220px; }
+/* ══ HEADER ════════════════════════════════════════════════ */
+header {
+  position: sticky; top: 0; z-index: 300;
+  height: 60px;
+  background: var(--blur-bg);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 26px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 4px 30px var(--shadow);
+  transition: background .5s, border-color .5s;
+}
+.hdr-left { display: flex; align-items: center; gap: 14px; }
+.logo-wrap {
+  position: relative; width: 36px; height: 36px;
+}
+.logo-bg {
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius: 10px;
+  animation: logoGlow 3s ease infinite;
+}
+@keyframes logoGlow {
+  0%,100% { box-shadow: 0 0 10px var(--glow-b), 0 0 20px var(--glow-b); }
+  50%      { box-shadow: 0 0 16px var(--glow-p), 0 0 32px var(--glow-p); }
+}
+.logo-icon2 {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; z-index: 1;
+}
+.logo-txt { font-size: 15px; font-weight: 700; letter-spacing: -.3px; }
+.logo-sub { font-size: 11px; color: var(--text2); }
+.user-chip {
+  padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 700;
+  background: linear-gradient(135deg, rgba(59,130,246,.15), rgba(139,92,246,.15));
+  border: 1px solid rgba(59,130,246,.3);
+  color: var(--accent);
+  animation: chipIn .5s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes chipIn { from{opacity:0;transform:scale(.8);}to{opacity:1;transform:scale(1);} }
 
-  /* RECOMMENDATIONS */
-  .rec-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; }
-  .rec-item { padding:10px 0; border-bottom:1px solid var(--border); }
-  .rec-item:last-child { border:none; }
-  .rec-badge {
-    display:inline-block; font-size:10px; font-weight:700;
-    padding:2px 8px; border-radius:20px; margin-bottom:4px;
-  }
-  .badge-CRITICAL { background:rgba(231,76,60,.15); color:var(--crit); }
-  .badge-WARNING  { background:rgba(243,156,18,.15); color:var(--warn); }
-  .badge-INFO     { background:rgba(79,142,247,.15); color:var(--accent); }
-  .badge-TIP      { background:rgba(0,201,167,.15); color:var(--accent3); }
-  .rec-title { font-size:12px; font-weight:600; color:var(--text); }
-  .rec-detail { font-size:11px; color:var(--text2); margin-top:2px; }
+.hdr-right { display: flex; align-items: center; gap: 10px; }
+#clock {
+  font-size: 13px; color: var(--text2);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .4px;
+  transition: color .3s;
+}
+.theme-btn {
+  position: relative; width: 40px; height: 40px;
+  background: var(--card2); border: 1px solid var(--border);
+  border-radius: 50%; cursor: pointer; overflow: hidden;
+  transition: all .35s cubic-bezier(.34,1.56,.64,1);
+  display: flex; align-items: center; justify-content: center;
+}
+.theme-btn:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px var(--glow-b);
+  transform: scale(1.12) rotate(25deg);
+}
+.theme-btn span { position: absolute; font-size: 17px; transition: all .4s ease; }
+[data-theme="dark"]  .t-sun  { opacity:1; transform:rotate(0);    }
+[data-theme="dark"]  .t-moon { opacity:0; transform:rotate(90deg);}
+[data-theme="light"] .t-sun  { opacity:0; transform:rotate(-90deg);}
+[data-theme="light"] .t-moon { opacity:1; transform:rotate(0);    }
+.btn-out {
+  background: none; border: 1px solid var(--border2);
+  color: var(--text2); padding: 7px 16px; border-radius: 8px;
+  cursor: pointer; font-size: 13px; font-family: inherit;
+  transition: all .2s;
+}
+.btn-out:hover { border-color: var(--red); color: var(--red); }
 
-  /* PREDICTIONS */
-  .pred-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:18px; margin-bottom:14px; }
-  .pred-row { display:flex; align-items:center; justify-content:space-between; padding:8px 0;
-    border-bottom:1px solid var(--border); }
-  .pred-row:last-child { border:none; }
-  .pred-label { font-size:12px; color:var(--text2); }
-  .pred-values { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
-  .trend-up   { color:var(--warn); }
-  .trend-down { color:var(--ok); }
-  .trend-stable { color:var(--dim); }
+/* ══ NAV ════════════════════════════════════════════════════ */
+nav {
+  position: sticky; top: 60px; z-index: 200;
+  background: var(--blur-bg);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 26px; display: flex; gap: 2px;
+  transition: background .5s;
+}
+.ntab {
+  padding: 14px 22px; font-size: 13px; font-weight: 600;
+  color: var(--text2); cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all .25s; position: relative;
+  user-select: none;
+}
+.ntab::after {
+  content: ''; position: absolute;
+  bottom: 0; left: 50%; right: 50%;
+  height: 2px; background: var(--accent);
+  transition: all .3s cubic-bezier(.34,1.56,.64,1);
+  border-radius: 2px 2px 0 0;
+}
+.ntab.active { color: var(--accent); }
+.ntab.active::after { left: 0; right: 0; }
+.ntab:hover:not(.active) { color: var(--text); }
+.dot-alert {
+  position: absolute; top: 11px; right: 9px;
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--red); display: none;
+  box-shadow: 0 0 8px var(--red);
+  animation: dotPulse 1.2s ease infinite;
+}
+.dot-alert.on { display: block; }
+@keyframes dotPulse {
+  0%,100% { transform:scale(1); opacity:1; }
+  50%      { transform:scale(.6); opacity:.5; }
+}
 
-  /* PROCESS TABLE */
-  .proc-card { background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; margin-top:14px; }
-  .proc-header { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
-  table { width:100%; border-collapse:collapse; }
-  th { background:#1a2235; font-size:11px; color:var(--dim); font-weight:600;
-    padding:8px 14px; text-align:left; }
-  td { padding:8px 14px; font-size:12px; color:var(--text2); border-bottom:1px solid var(--border); font-family:Consolas,monospace; }
-  tr:last-child td { border:none; }
-  tr:hover td { background:rgba(255,255,255,.03); }
-  .kill-btn {
-    background:rgba(231,76,60,.1); border:1px solid rgba(231,76,60,.3);
-    color:var(--crit); font-size:11px; padding:3px 10px; border-radius:6px;
-    cursor:pointer;
-  }
-  .kill-btn:hover { background:rgba(231,76,60,.25); }
-  .cpu-bar { height:6px; background:var(--border); border-radius:3px; min-width:60px; }
-  .cpu-fill { height:100%; border-radius:3px; transition:width .4s; }
+/* ══ PANELS ════════════════════════════════════════════════ */
+.panel { display: none; padding: 20px 26px; }
+.panel.active {
+  display: block;
+  animation: panelIn .4s cubic-bezier(.34,1.56,.64,1);
+}
+@keyframes panelIn {
+  from { opacity:0; transform:translateY(12px); }
+  to   { opacity:1; transform:translateY(0); }
+}
 
-  /* HISTORY TAB */
-  .hist-controls { display:flex; gap:10px; margin-bottom:18px; align-items:center; flex-wrap:wrap; }
-  .hist-btn { background:var(--card); border:1px solid var(--border); color:var(--text2);
-    padding:7px 16px; border-radius:8px; cursor:pointer; font-size:13px; }
-  .hist-btn.active { border-color:var(--accent); color:var(--accent); }
-  .export-btn { background:var(--accent); border:none; color:#fff;
-    padding:7px 18px; border-radius:8px; cursor:pointer; font-size:13px; font-weight:600; margin-left:auto; }
-  .export-btn:hover { background:#3a7ae8; }
-  .hist-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  @media(max-width:800px){ .hist-grid{ grid-template-columns:1fr; } }
+/* ══ GAUGE GRID ════════════════════════════════════════════ */
+.gauge-grid {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 14px; margin-bottom: 18px;
+}
+@media(max-width:920px) { .gauge-grid { grid-template-columns: repeat(2,1fr); } }
+@media(max-width:500px) { .gauge-grid { grid-template-columns: 1fr 1fr; } }
 
-  /* STATUS DOT */
-  .dot { width:8px; height:8px; border-radius:50%; display:inline-block; margin-right:6px; }
-  .dot-ok   { background:var(--ok); }
-  .dot-warn { background:var(--warn); }
-  .dot-crit { background:var(--crit); }
+.gcard {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px 14px 16px;
+  text-align: center;
+  position: relative; overflow: hidden;
+  cursor: default;
+  transition: border-color .3s, box-shadow .3s, transform .3s cubic-bezier(.34,1.56,.64,1);
+}
+/* Shimmer line at top of card */
+.gcard::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--card-shine,#fff), transparent);
+  opacity: 0; transition: opacity .3s;
+}
+.gcard:hover::before { opacity: 1; animation: shimmer 1.5s ease infinite; }
+@keyframes shimmer {
+  0%   { background-position: -100% 0; }
+  100% { background-position: 200% 0; }
+}
+.gcard:nth-child(1) { --card-glow: var(--glow-b); --card-shine: var(--accent); }
+.gcard:nth-child(2) { --card-glow: var(--glow-p); --card-shine: var(--accent2); }
+.gcard:nth-child(3) { --card-glow: var(--glow-c); --card-shine: var(--accent3); }
+.gcard:nth-child(4) { --card-glow: var(--glow-g); --card-shine: var(--amber); }
+.gcard:hover {
+  border-color: var(--border2);
+  transform: translateY(-6px) scale(1.02);
+  box-shadow: 0 16px 40px var(--card-glow, var(--shadow));
+}
+/* Bottom glow blob */
+.gcard .gblob {
+  position: absolute; bottom: -30px; left: 50%;
+  transform: translateX(-50%);
+  width: 80px; height: 40px; border-radius: 50%;
+  filter: blur(18px); opacity: 0; pointer-events: none;
+  transition: opacity .4s;
+}
+.gcard:hover .gblob { opacity: .6; }
+.gcard:nth-child(1) .gblob { background: var(--accent); }
+.gcard:nth-child(2) .gblob { background: var(--accent2); }
+.gcard:nth-child(3) .gblob { background: var(--accent3); }
+.gcard:nth-child(4) .gblob { background: var(--amber); }
 
-  /* Health score */
-  .health-big { font-size:42px; font-weight:700; }
-  .health-label { font-size:13px; color:var(--dim); }
+.glabel {
+  font-size: 11px; color: var(--text2);
+  text-transform: uppercase; letter-spacing: .8px;
+  font-weight: 800; margin-bottom: 10px;
+}
+.gsub {
+  font-size: 11px; color: var(--dim);
+  margin-top: 8px; min-height: 16px;
+  transition: color .3s;
+}
+
+/* ══ MAIN GRID ══════════════════════════════════════════════ */
+.mgrid {
+  display: grid;
+  grid-template-columns: 1fr 350px;
+  gap: 14px;
+}
+@media(max-width:1100px) { .mgrid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  transition: background .5s, border-color .5s, box-shadow .3s;
+}
+.card:hover { box-shadow: 0 8px 32px var(--shadow); }
+.card-hdr {
+  padding: 16px 18px 0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.card-title { font-size: 13px; font-weight: 700; letter-spacing: -.2px; }
+.card-meta  { font-size: 11px; color: var(--dim); }
+
+/* ══ HEALTH ════════════════════════════════════════════════ */
+.hcard {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; padding: 22px 18px 18px;
+  text-align: center; margin-bottom: 14px;
+  position: relative; overflow: hidden;
+  transition: background .5s, border-color .5s;
+}
+.hcard::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(59,130,246,.4), rgba(139,92,246,.4), transparent);
+  animation: topLine 4s ease infinite;
+}
+@keyframes topLine {
+  0%,100% { opacity: .3; }
+  50%      { opacity: 1; }
+}
+.health-lbl {
+  font-size: 11px; color: var(--text2); text-transform: uppercase;
+  letter-spacing: .8px; margin-bottom: 14px; font-weight: 800;
+}
+.ring-wrap { position: relative; display: inline-block; }
+/* Outer rotating ring animation */
+.ring-orbit {
+  position: absolute; inset: -6px; border-radius: 50%;
+  border: 2px dashed transparent;
+  animation: orbit 8s linear infinite;
+}
+@keyframes orbit { to { transform: rotate(360deg); } }
+.ring-orbit.active {
+  border-color: var(--health-col, var(--green));
+  opacity: .35;
+}
+.health-num {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -58%);
+  font-size: 36px; font-weight: 900; letter-spacing: -2px;
+  transition: color .5s;
+  text-shadow: 0 0 30px currentColor;
+}
+.health-unit {
+  position: absolute; bottom: 22px; left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px; color: var(--text2); letter-spacing: .4px;
+}
+.hdesc {
+  font-size: 12px; font-weight: 700; margin-top: 10px;
+  transition: color .4s;
+}
+
+/* ══ PREDICTIONS ════════════════════════════════════════════ */
+.pcard {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; padding: 16px 18px; margin-bottom: 14px;
+  transition: background .5s, border-color .5s;
+}
+.pcard-title {
+  font-size: 13px; font-weight: 700; margin-bottom: 14px;
+  display: flex; align-items: center; gap: 8px;
+}
+.pcard-title .ptag {
+  font-size: 10px; padding: 2px 8px; border-radius: 20px;
+  background: rgba(59,130,246,.1); color: var(--accent);
+  border: 1px solid rgba(59,130,246,.2); font-weight: 700;
+}
+.prow {
+  padding: 11px 0; border-bottom: 1px solid var(--border);
+}
+.prow:last-child { border: none; }
+.prow-top {
+  display: flex; align-items: center;
+  justify-content: space-between; margin-bottom: 7px;
+}
+.prow-label { font-size: 12px; color: var(--text2); font-weight: 700; }
+.prow-vals  { display: flex; align-items: center; gap: 8px; }
+.p-cur   { font-size: 13px; color: var(--text2); }
+.p-arrow { font-size: 16px; transition: transform .3s; }
+.p-val   { font-size: 16px; font-weight: 900; }
+.p-trend {
+  font-size: 10px; padding: 2px 8px;
+  border-radius: 20px; font-weight: 800;
+}
+.t-up { color:var(--red);   background:rgba(239,68,68,.1); border:1px solid rgba(239,68,68,.2); }
+.t-dn { color:var(--green); background:rgba(16,185,129,.1); border:1px solid rgba(16,185,129,.2); }
+.t-st { color:var(--dim);   background:var(--border); border:1px solid var(--border2); }
+/* Animated progress bar */
+.pbar-track {
+  height: 4px; background: var(--border);
+  border-radius: 3px; overflow: hidden; position: relative;
+}
+.pbar-fill {
+  height: 100%; border-radius: 3px;
+  transition: width .8s cubic-bezier(.34,1.56,.64,1), background .5s;
+  position: relative;
+}
+/* Shimmer on bar */
+.pbar-fill::after {
+  content: '';
+  position: absolute; top: 0; left: -100%; bottom: 0; width: 100%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.4) 50%, transparent 100%);
+  animation: barShimmer 2s ease infinite;
+}
+@keyframes barShimmer {
+  0%   { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* ══ RECS ═══════════════════════════════════════════════════ */
+.rcard {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; overflow: hidden;
+  transition: background .5s, border-color .5s;
+}
+.rlist {
+  padding: 6px 0;
+  max-height: 300px; overflow-y: auto;
+}
+.ritem {
+  padding: 12px 16px; border-bottom: 1px solid var(--border);
+  animation: rIn .4s cubic-bezier(.34,1.56,.64,1) both;
+  transition: background .2s, padding-left .2s;
+  cursor: default;
+}
+.ritem:last-child { border: none; }
+.ritem:hover { background: var(--card2); padding-left: 22px; }
+@keyframes rIn {
+  from { opacity:0; transform:translateX(-10px); }
+  to   { opacity:1; transform:translateX(0); }
+}
+.rbadge {
+  display: inline-flex; align-items: center; gap: 4px;
+  font-size: 10px; font-weight: 800; padding: 2px 9px;
+  border-radius: 20px; margin-bottom: 5px; letter-spacing: .5px;
+}
+.b-CR { background:rgba(239,68,68,.1);   color:var(--red);    border:1px solid rgba(239,68,68,.25); }
+.b-WA { background:rgba(245,158,11,.1);  color:var(--amber);  border:1px solid rgba(245,158,11,.25); }
+.b-IN { background:rgba(59,130,246,.1);  color:var(--accent); border:1px solid rgba(59,130,246,.25); }
+.b-TI { background:rgba(6,182,212,.1);   color:var(--accent3);border:1px solid rgba(6,182,212,.25); }
+.rtitle  { font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.rdetail { font-size: 11px; color: var(--text2); line-height: 1.55; }
+
+/* ══ PROCESS TABLE ══════════════════════════════════════════ */
+.proc-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 18px; overflow: hidden; margin-top: 14px;
+  transition: background .5s, border-color .5s;
+}
+.proc-hdr {
+  padding: 14px 18px; border-bottom: 1px solid var(--border);
+  display: flex; justify-content: space-between; align-items: center;
+}
+table { width: 100%; border-collapse: collapse; }
+th {
+  background: var(--card2); font-size: 10px; color: var(--dim);
+  font-weight: 800; padding: 9px 14px;
+  text-align: left; text-transform: uppercase; letter-spacing: .6px;
+}
+td {
+  padding: 9px 14px; font-size: 12px; color: var(--text2);
+  border-bottom: 1px solid var(--border); transition: background .2s;
+}
+tr:last-child td { border: none; }
+tr:hover td { background: var(--card2); }
+.prow-anim { animation: rowFade .3s ease both; }
+@keyframes rowFade { from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;} }
+.cbar-wrap { display:flex; align-items:center; gap:7px; min-width:80px; }
+.cbar { flex:1; height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+.cfill {
+  height:100%; border-radius:3px;
+  transition: width .7s cubic-bezier(.34,1.56,.64,1);
+}
+.kbtn {
+  background:rgba(239,68,68,.08); border:1px solid rgba(239,68,68,.2);
+  color:var(--red); font-size:11px; padding:3px 10px;
+  border-radius:6px; cursor:pointer; font-family:inherit;
+  transition:all .2s; font-weight:700;
+}
+.kbtn:hover {
+  background:rgba(239,68,68,.2);
+  transform:scale(1.06);
+  box-shadow:0 2px 10px rgba(239,68,68,.25);
+}
+
+/* ══ HISTORY TAB ════════════════════════════════════════════ */
+.hist-tb {
+  display: flex; gap: 8px; margin-bottom: 18px;
+  align-items: center; flex-wrap: wrap;
+}
+.hbtn {
+  background: var(--card); border: 1px solid var(--border);
+  color: var(--text2); padding: 8px 18px;
+  border-radius: 8px; cursor: pointer; font-size: 13px;
+  font-family: inherit; font-weight: 600;
+  transition: all .25s cubic-bezier(.34,1.56,.64,1);
+}
+.hbtn:hover { border-color: var(--accent); color: var(--accent); }
+.hbtn.active {
+  background: rgba(59,130,246,.12);
+  border-color: var(--accent); color: var(--accent);
+  box-shadow: 0 0 16px var(--glow-b);
+  transform: translateY(-2px);
+}
+.exp-btn {
+  margin-left: auto;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border: none; color: #fff; padding: 9px 22px;
+  border-radius: 10px; cursor: pointer;
+  font-size: 13px; font-weight: 800; font-family: inherit;
+  transition: all .25s;
+  box-shadow: 0 4px 18px var(--glow-b);
+  position: relative; overflow: hidden;
+}
+.exp-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, rgba(255,255,255,.15), transparent);
+  opacity: 0; transition: opacity .3s;
+}
+.exp-btn:hover { transform: translateY(-3px); box-shadow: 0 10px 28px var(--glow-b); }
+.exp-btn:hover::before { opacity: 1; }
+.exp-btn:active { transform: translateY(0); }
+.hgrid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+}
+@media(max-width:800px) { .hgrid { grid-template-columns: 1fr; } }
+
+/* ══ STATUS BAR ════════════════════════════════════════════ */
+.sbar {
+  position: sticky; bottom: 0; z-index: 200;
+  background: var(--blur-bg);
+  backdrop-filter: blur(16px);
+  border-top: 1px solid var(--border);
+  padding: 7px 26px;
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; color: var(--dim);
+  transition: background .5s;
+}
+.sdot {
+  width: 7px; height: 7px; border-radius: 50%;
+  display: inline-block; margin-right: 6px;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+  animation: sdotPulse 2s ease infinite;
+}
+.sdot.off { background:var(--dim); box-shadow:none; animation:none; }
+@keyframes sdotPulse {
+  0%,100% { opacity:1; transform:scale(1); }
+  50%      { opacity:.5; transform:scale(.8); }
+}
+
+/* ══ LOADING ═══════════════════════════════════════════════ */
+.lov {
+  position: fixed; inset: 0; z-index: 9999;
+  background: var(--bg);
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 18px;
+  transition: opacity .7s;
+}
+.lov.gone { opacity: 0; pointer-events: none; }
+.lov-logo { font-size: 42px; animation: lovFloat 2s ease infinite; }
+@keyframes lovFloat {
+  0%,100% { transform:translateY(0) scale(1); }
+  50%      { transform:translateY(-8px) scale(1.05); }
+}
+.lov-ring {
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-right-color: var(--accent2);
+  animation: spin .8s linear infinite;
+  box-shadow: 0 0 24px var(--glow-b);
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+.lov-txt { font-size: 14px; color: var(--text2); letter-spacing: .3px; }
+.lov-dots span {
+  display:inline-block; width:6px; height:6px;
+  background:var(--accent); border-radius:50%; margin:0 2px;
+  animation:dotBounce .8s ease infinite;
+}
+.lov-dots span:nth-child(2) { animation-delay:.15s; }
+.lov-dots span:nth-child(3) { animation-delay:.3s; }
+@keyframes dotBounce {
+  0%,100% { transform:translateY(0); opacity:.4; }
+  50%      { transform:translateY(-8px); opacity:1; }
+}
+
+/* ══ TOASTS ════════════════════════════════════════════════ */
+.twrap {
+  position: fixed; top: 72px; right: 20px;
+  z-index: 1000; display: flex; flex-direction: column; gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  background: var(--blur-bg);
+  backdrop-filter: blur(20px);
+  border: 1px solid var(--border2);
+  border-radius: 12px; padding: 12px 16px;
+  font-size: 13px; color: var(--text);
+  box-shadow: 0 10px 32px var(--shadow);
+  display: flex; align-items: center; gap: 10px;
+  min-width: 280px; max-width: 360px;
+  border-left: 3px solid var(--accent);
+  pointer-events: all;
+  animation: tIn .4s cubic-bezier(.34,1.56,.64,1);
+}
+.toast.cr { border-left-color: var(--red); }
+.toast.wa { border-left-color: var(--amber); }
+.toast.ok { border-left-color: var(--green); }
+@keyframes tIn  { from{opacity:0;transform:translateX(30px)scale(.9);}to{opacity:1;transform:none;} }
+@keyframes tOut { from{opacity:1;}to{opacity:0;transform:translateX(30px);} }
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+}
 </style>
 </head>
 <body>
 
+<!-- Animated background -->
+<canvas id="bg-canvas"></canvas>
+
+<div id="app">
+
+<!-- LOADING -->
+<div class="lov" id="lov">
+  <div class="lov-logo">🖥</div>
+  <div class="lov-ring"></div>
+  <div class="lov-txt">Initialising dashboard…</div>
+  <div class="lov-dots"><span></span><span></span><span></span></div>
+</div>
+
+<!-- TOASTS -->
+<div class="twrap" id="twrap"></div>
+
+<!-- HEADER -->
 <header>
-  <div class="header-left">
-    <span style="font-size:22px">🖥</span>
-    <span class="logo-text">AI Smart Resource Manager</span>
-    <span class="badge badge-user">USER — {{ username }}</span>
+  <div class="hdr-left">
+    <div class="logo-wrap">
+      <div class="logo-bg"></div>
+      <div class="logo-icon2">🖥</div>
+    </div>
+    <div>
+      <div class="logo-txt">AI Resource Manager</div>
+      <div class="logo-sub">Smart monitoring dashboard</div>
+    </div>
+    <span class="user-chip">{{ username }}</span>
   </div>
-  <div class="header-right">
+  <div class="hdr-right">
     <span id="clock"></span>
-    <button class="btn-logout" onclick="location.href='/logout'">Sign Out</button>
+    <button class="theme-btn" onclick="toggleTheme()" title="Toggle theme">
+      <span class="t-sun">☀️</span>
+      <span class="t-moon">🌙</span>
+    </button>
+    <button class="btn-out" onclick="location.href='/logout'">Sign Out</button>
   </div>
 </header>
 
+<!-- NAV -->
 <nav>
-  <div class="nav-tab active" onclick="showTab('live')">Live Monitor</div>
-  <div class="nav-tab" onclick="showTab('history')">History & Analysis</div>
-  <div class="nav-tab" onclick="showTab('recs')">Recommendations</div>
+  <div class="ntab active" onclick="showTab('live',this)">
+    Live Monitor
+    <span class="dot-alert" id="alertDot"></span>
+  </div>
+  <div class="ntab" onclick="showTab('history',this)">History &amp; Analysis</div>
+  <div class="ntab" onclick="showTab('recs',this)">Recommendations</div>
 </nav>
 
-<!-- ── LIVE TAB ───────────────────────────────────── -->
+<!-- ══ LIVE TAB ════════════════════════════════════════════ -->
 <div class="panel active" id="tab-live">
 
   <!-- Gauges -->
   <div class="gauge-grid">
-    <div class="gauge-card">
-      <div class="gauge-label">CPU Usage</div>
-      <div class="gauge-ring" id="gauge-cpu"></div>
-      <div class="gauge-sub" id="gsub-cpu">—</div>
+    <div class="gcard">
+      <div class="glabel">⚡ CPU</div>
+      <div id="g-cpu"></div>
+      <div class="gsub" id="gs-cpu">—</div>
+      <div class="gblob"></div>
     </div>
-    <div class="gauge-card">
-      <div class="gauge-label">RAM Usage</div>
-      <div class="gauge-ring" id="gauge-ram"></div>
-      <div class="gauge-sub" id="gsub-ram">—</div>
+    <div class="gcard">
+      <div class="glabel">💾 RAM</div>
+      <div id="g-ram"></div>
+      <div class="gsub" id="gs-ram">—</div>
+      <div class="gblob"></div>
     </div>
-    <div class="gauge-card">
-      <div class="gauge-label">Disk Usage</div>
-      <div class="gauge-ring" id="gauge-disk"></div>
-      <div class="gauge-sub" id="gsub-disk">—</div>
+    <div class="gcard">
+      <div class="glabel">💿 Disk</div>
+      <div id="g-disk"></div>
+      <div class="gsub" id="gs-disk">—</div>
+      <div class="gblob"></div>
     </div>
-    <div class="gauge-card">
-      <div class="gauge-label">Battery</div>
-      <div class="gauge-ring" id="gauge-bat"></div>
-      <div class="gauge-sub" id="gsub-bat">—</div>
+    <div class="gcard">
+      <div class="glabel">🔋 Battery</div>
+      <div id="g-bat"></div>
+      <div class="gsub" id="gs-bat">—</div>
+      <div class="gblob"></div>
     </div>
   </div>
 
-  <div class="main-grid">
-    <!-- Left -->
+  <!-- Main grid -->
+  <div class="mgrid">
+
+    <!-- LEFT: chart + processes -->
     <div>
-      <div class="chart-card">
-        <div class="card-title">CPU &amp; RAM — Live (last 5 minutes)</div>
-        <canvas id="liveChart"></canvas>
+      <div class="card">
+        <div class="card-hdr">
+          <span class="card-title">📈 Resource History (live)</span>
+          <span class="card-meta" id="diskIO">—</span>
+        </div>
+        <div style="padding:6px 18px 4px;display:flex;gap:16px">
+          <span style="font-size:11px;color:#3b82f6;font-weight:800">● CPU</span>
+          <span style="font-size:11px;color:#8b5cf6;font-weight:800">● RAM</span>
+          <span style="font-size:11px;color:#06b6d4;font-weight:800">● Disk</span>
+        </div>
+        <div style="padding:8px 14px 14px"><canvas id="liveChart"></canvas></div>
       </div>
 
-      <!-- Process table -->
       <div class="proc-card">
-        <div class="proc-header">
-          <span style="font-size:13px; font-weight:600;">Running Processes</span>
-          <span id="proc-ts" style="font-size:11px; color:var(--dim)"></span>
+        <div class="proc-hdr">
+          <span class="card-title">⚙ Running Processes</span>
+          <span class="card-meta" id="procTs">—</span>
         </div>
         <table>
-          <thead><tr>
-            <th>PID</th><th>Name</th><th>CPU %</th><th>CPU Bar</th>
-            <th>RAM %</th><th>Status</th><th>Action</th>
-          </tr></thead>
-          <tbody id="proc-tbody"></tbody>
+          <thead>
+            <tr>
+              <th>PID</th><th>Process</th>
+              <th>CPU %</th><th>Bar</th>
+              <th>RAM %</th><th>Status</th><th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="procBody"></tbody>
         </table>
       </div>
     </div>
 
-    <!-- Right -->
+    <!-- RIGHT: health + predictions + recs -->
     <div>
-      <!-- Health score -->
-      <div class="pred-card" style="text-align:center; margin-bottom:14px;">
-        <div class="gauge-label" style="margin-bottom:8px;">System Health Score</div>
-        <div class="health-big" id="health-val">—</div>
-        <div class="health-label" id="health-desc">Waiting for data…</div>
+
+      <!-- Health ring -->
+      <div class="hcard">
+        <div class="health-lbl">System Health Score</div>
+        <div class="ring-wrap" id="ringWrap">
+          <div class="ring-orbit" id="ringOrbit"></div>
+          <svg id="healthSvg" width="140" height="140" viewBox="0 0 140 140">
+            <!-- Background track -->
+            <circle cx="70" cy="70" r="56" fill="none"
+              stroke="var(--border)" stroke-width="10"/>
+            <!-- Glow circle -->
+            <circle id="hGlow" cx="70" cy="70" r="56" fill="none"
+              stroke="var(--green)" stroke-width="10" opacity=".12"
+              stroke-dasharray="351.9" stroke-dashoffset="0"
+              transform="rotate(-90 70 70)"/>
+            <!-- Main arc -->
+            <circle id="hArc" cx="70" cy="70" r="56" fill="none"
+              stroke="var(--green)" stroke-width="10"
+              stroke-dasharray="351.9" stroke-dashoffset="351.9"
+              stroke-linecap="round"
+              transform="rotate(-90 70 70)"
+              style="transition:stroke-dashoffset 1s cubic-bezier(.34,1.56,.64,1),stroke .5s,filter .5s"/>
+          </svg>
+          <div class="health-num" id="hnum">—</div>
+          <div class="health-unit">/ 100</div>
+        </div>
+        <div class="hdesc" id="hdesc">Waiting for data…</div>
       </div>
 
       <!-- Predictions -->
-      <div class="pred-card" style="margin-bottom:14px;">
-        <div class="card-title" style="margin-bottom:8px;">AI Predictions (next 5s)</div>
-        <div class="pred-row">
-          <span class="pred-label">CPU now → next</span>
-          <span class="pred-values">
-            <span id="pred-cpu-cur">—</span>
-            <span style="color:var(--dim)">→</span>
-            <span id="pred-cpu-next">—</span>
-            <span id="pred-cpu-trend"></span>
-          </span>
+      <div class="pcard">
+        <div class="pcard-title">
+          🤖 AI Predictions
+          <span class="ptag" id="mlTag">next 5s</span>
         </div>
-        <div class="pred-row">
-          <span class="pred-label">RAM now → next</span>
-          <span class="pred-values">
-            <span id="pred-ram-cur">—</span>
-            <span style="color:var(--dim)">→</span>
-            <span id="pred-ram-next">—</span>
-            <span id="pred-ram-trend"></span>
-          </span>
+
+        <div class="prow">
+          <div class="prow-top">
+            <span class="prow-label">CPU</span>
+            <div class="prow-vals">
+              <span class="p-cur" id="pc-cur">—</span>
+              <span class="p-arrow" id="pc-arr">→</span>
+              <span class="p-val" id="pc-val">—</span>
+              <span class="p-trend" id="pc-tr"></span>
+            </div>
+          </div>
+          <div class="pbar-track">
+            <div class="pbar-fill" id="pc-bar" style="width:0%;background:var(--accent)"></div>
+          </div>
+        </div>
+
+        <div class="prow">
+          <div class="prow-top">
+            <span class="prow-label">RAM</span>
+            <div class="prow-vals">
+              <span class="p-cur" id="pr-cur">—</span>
+              <span class="p-arrow" id="pr-arr">→</span>
+              <span class="p-val" id="pr-val">—</span>
+              <span class="p-trend" id="pr-tr"></span>
+            </div>
+          </div>
+          <div class="pbar-track">
+            <div class="pbar-fill" id="pr-bar" style="width:0%;background:var(--accent2)"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Recommendations -->
-      <div class="rec-card">
-        <div class="card-title">Smart Recommendations</div>
-        <div id="rec-list"><p style="color:var(--dim);font-size:13px;">Loading…</p></div>
+      <!-- Recs -->
+      <div class="rcard">
+        <div class="card-hdr" style="padding-bottom:8px">
+          <span class="card-title">💡 Recommendations</span>
+          <span class="card-meta" id="recCnt">—</span>
+        </div>
+        <div class="rlist" id="recList">
+          <div style="padding:24px;text-align:center;color:var(--dim);font-size:13px">Loading…</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══ HISTORY TAB ═════════════════════════════════════════ -->
+<div class="panel" id="tab-history">
+  <div class="hist-tb">
+    <button class="hbtn active" onclick="loadHist(30,this)">30 min</button>
+    <button class="hbtn" onclick="loadHist(60,this)">1 hour</button>
+    <button class="hbtn" onclick="loadHist(180,this)">3 hours</button>
+    <button class="hbtn" onclick="loadHist(1440,this)">24 hours</button>
+    <button class="exp-btn" onclick="doExport()">⬇ Export to Excel</button>
+  </div>
+  <div class="hgrid">
+    <div class="card" style="padding:16px">
+      <div class="card-title" style="margin-bottom:12px">CPU History</div>
+      <canvas id="hCpu"></canvas>
+    </div>
+    <div class="card" style="padding:16px">
+      <div class="card-title" style="margin-bottom:12px">RAM History</div>
+      <canvas id="hRam"></canvas>
+    </div>
+    <div class="card" style="padding:16px">
+      <div class="card-title" style="margin-bottom:12px">Disk History</div>
+      <canvas id="hDisk"></canvas>
+    </div>
+    <div class="card" style="padding:16px">
+      <div class="card-title" style="margin-bottom:12px">Health Score</div>
+      <canvas id="hHlt"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RECS TAB ════════════════════════════════════════════ -->
+<div class="panel" id="tab-recs">
+  <div style="max-width:720px">
+    <div class="card">
+      <div class="card-hdr" style="padding-bottom:10px">
+        <span class="card-title">All Recommendations</span>
+        <span class="card-meta" id="recsAllCnt">—</span>
+      </div>
+      <div class="rlist" id="recsFull" style="max-height:none;padding:4px 0">
+        <div style="padding:24px;text-align:center;color:var(--dim)">Loading…</div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ── HISTORY TAB ─────────────────────────────────── -->
-<div class="panel" id="tab-history">
-  <div class="hist-controls">
-    <button class="hist-btn active" onclick="loadHistory(30,this)">30 min</button>
-    <button class="hist-btn" onclick="loadHistory(60,this)">1 hour</button>
-    <button class="hist-btn" onclick="loadHistory(180,this)">3 hours</button>
-    <button class="hist-btn" onclick="loadHistory(1440,this)">24 hours</button>
-    <button class="export-btn" onclick="exportExcel()">Export to Excel ↓</button>
-  </div>
-  <div class="hist-grid">
-    <div class="chart-card"><div class="card-title">CPU History</div><canvas id="histCpu"></canvas></div>
-    <div class="chart-card"><div class="card-title">RAM History</div><canvas id="histRam"></canvas></div>
-    <div class="chart-card"><div class="card-title">Disk History</div><canvas id="histDisk"></canvas></div>
-    <div class="chart-card"><div class="card-title">Health Score History</div><canvas id="histHealth"></canvas></div>
-  </div>
+<!-- STATUS BAR -->
+<div class="sbar">
+  <div><span class="sdot" id="sdot"></span><span id="stxt">Connecting…</span></div>
+  <span id="srgt">—</span>
 </div>
 
-<!-- ── RECOMMENDATIONS TAB ────────────────────────── -->
-<div class="panel" id="tab-recs">
-  <div class="rec-card" style="max-width:700px;">
-    <div class="card-title">All Recommendations</div>
-    <div id="recs-full"><p style="color:var(--dim);font-size:13px;">Loading…</p></div>
-  </div>
-</div>
+</div><!-- #app -->
 
 <script>
-const COLORS = { cpu:'#4f8ef7', ram:'#7c6af7', disk:'#00c9a7', health:'#f7b731' };
-let liveChart, histCpu, histRam, histDisk, histHealth;
-let histMinutes = 30;
+// ══ BACKGROUND PARTICLES ══════════════════════════════════
+(function(){
+  const cv=document.getElementById('bg-canvas');
+  const ctx=cv.getContext('2d');
+  let pts=[], W=0, H=0, mouse={x:-1000,y:-1000};
 
-// ── Clock ────────────────────────────────────────────────────
-function updateClock() {
-  document.getElementById('clock').textContent =
-    new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  function resize(){ W=cv.width=window.innerWidth; H=cv.height=window.innerHeight; }
+  resize();
+  window.addEventListener('resize',resize);
+  window.addEventListener('mousemove',e=>{ mouse.x=e.clientX; mouse.y=e.clientY; });
+
+  for(let i=0;i<60;i++) pts.push({
+    x:Math.random()*W, y:Math.random()*H,
+    r:Math.random()*1.6+.4,
+    vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4,
+    base: Math.random()*.5+.1
+  });
+
+  function gc(){
+    const t=document.documentElement.getAttribute('data-theme');
+    return t==='light'?[37,99,235]:[59,130,246];
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    const [r,g,b]=gc();
+    pts.forEach(p=>{
+      // Mouse repulsion
+      const dx=p.x-mouse.x, dy=p.y-mouse.y;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<100){ p.vx+=dx/d*.06; p.vy+=dy/d*.06; }
+      // Speed limit
+      const s=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+      if(s>.8){ p.vx=p.vx/s*.8; p.vy=p.vy/s*.8; }
+
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0;
+      if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+
+      // Draw dot with glow
+      ctx.beginPath();
+      ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(${r},${g},${b},${p.base+.2})`;
+      ctx.fill();
+    });
+
+    // Connections
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const dx=pts[i].x-pts[j].x, dy=pts[i].y-pts[j].y;
+        const d=Math.sqrt(dx*dx+dy*dy);
+        if(d<150){
+          ctx.beginPath();
+          ctx.moveTo(pts[i].x,pts[i].y);
+          ctx.lineTo(pts[j].x,pts[j].y);
+          ctx.strokeStyle=`rgba(${r},${g},${b},${(1-d/150)*.15})`;
+          ctx.lineWidth=.8;
+          ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══ THEME ════════════════════════════════════════════════
+(function(){
+  const s=localStorage.getItem('theme')||'dark';
+  document.documentElement.setAttribute('data-theme',s);
+})();
+function toggleTheme(){
+  const h=document.documentElement;
+  const d=h.getAttribute('data-theme')==='dark';
+  h.setAttribute('data-theme',d?'light':'dark');
+  localStorage.setItem('theme',d?'light':'dark');
+  rebuildCharts();
 }
-setInterval(updateClock, 1000); updateClock();
 
-// ── Tabs ─────────────────────────────────────────────────────
-function showTab(name) {
-  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
-  document.getElementById('tab-'+name).classList.add('active');
-  event.currentTarget.classList.add('active');
-  if (name === 'history') loadHistory(histMinutes, null);
+// ══ CLOCK ════════════════════════════════════════════════
+function tick(){
+  document.getElementById('clock').textContent=
+    new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+setInterval(tick,1000); tick();
+
+// ══ TABS ═════════════════════════════════════════════════
+function showTab(n,el){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.ntab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('tab-'+n).classList.add('active');
+  el.classList.add('active');
+  if(n==='history') loadHist(histMins,null);
 }
 
-// ── SVG Gauge ────────────────────────────────────────────────
-function makeGauge(containerId, pct, color) {
-  const C = 2 * Math.PI * 36;
-  const offset = C - (pct / 100) * C;
-  document.getElementById(containerId).innerHTML = `
-    <svg viewBox="0 0 90 90">
-      <circle class="track" cx="45" cy="45" r="36" stroke-width="8" fill="none" stroke="#2a3347"/>
-      <circle class="prog" cx="45" cy="45" r="36" stroke-width="8" fill="none"
-        stroke="${color}" stroke-dasharray="${C}" stroke-dashoffset="${offset}"
-        stroke-linecap="round" transform="rotate(-90 45 45)"/>
-      <text x="45" y="42" text-anchor="middle" font-size="14" font-weight="700"
-        fill="${color}" font-family="Segoe UI,sans-serif">${pct.toFixed(1)}%</text>
-      <text x="45" y="56" text-anchor="middle" font-size="9" fill="#4e5e78"
-        font-family="Segoe UI,sans-serif">usage</text>
-    </svg>`;
+// ══ TOAST ════════════════════════════════════════════════
+function toast(msg,type='info',dur=4500){
+  const w=document.getElementById('twrap');
+  const t=document.createElement('div');
+  const ic=type==='critical'?'🔴':type==='warning'?'⚠️':type==='ok'?'✅':'ℹ️';
+  t.className='toast '+(type==='critical'?'cr':type==='warning'?'wa':type==='ok'?'ok':'');
+  t.innerHTML=`<span style="font-size:17px">${ic}</span><span>${msg}</span>`;
+  w.appendChild(t);
+  setTimeout(()=>{
+    t.style.animation='tOut .35s ease forwards';
+    setTimeout(()=>t.remove(),350);
+  },dur);
 }
 
-// ── Live chart setup ─────────────────────────────────────────
-function setupLiveChart() {
-  const ctx = document.getElementById('liveChart').getContext('2d');
-  liveChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-      labels: [],
-      datasets: [
-        { label:'CPU %', data:[], borderColor:COLORS.cpu, borderWidth:2,
-          fill:true, backgroundColor:'rgba(79,142,247,0.08)', pointRadius:0, tension:.4 },
-        { label:'RAM %', data:[], borderColor:COLORS.ram, borderWidth:2,
-          fill:true, backgroundColor:'rgba(124,106,247,0.08)', pointRadius:0, tension:.4 },
-      ]
-    },
-    options: {
+// ══ CSS VAR HELPER ════════════════════════════════════════
+function cv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+
+// ══ SVG GAUGES ════════════════════════════════════════════
+const gaugeOffsets={};
+function pclr(v,w=75,c=90){ return v>=c?cv('--red'):v>=w?cv('--amber'):cv('--green'); }
+
+function gauge(id,pct,color){
+  const R=42,CX=54,CY=54,C=2*Math.PI*R;
+  const target=C-(Math.min(Math.max(pct,0),100)/100)*C;
+  const prev=gaugeOffsets[id]??C;
+  const el=document.getElementById(id);
+
+  el.innerHTML=`
+  <svg viewBox="0 0 108 108" width="108" height="108">
+    <defs>
+      <filter id="glow-${id}">
+        <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+        <feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <circle cx="${CX}" cy="${CY}" r="${R}" fill="none"
+      stroke="${cv('--border')}" stroke-width="8"/>
+    <circle cx="${CX}" cy="${CY}" r="${R}" fill="none"
+      stroke="${color}" stroke-width="8" opacity=".15"
+      stroke-dasharray="${C}" stroke-dashoffset="0"
+      transform="rotate(-90 ${CX} ${CY})"/>
+    <circle id="ga-${id}" cx="${CX}" cy="${CY}" r="${R}" fill="none"
+      stroke="${color}" stroke-width="8"
+      stroke-dasharray="${C}" stroke-dashoffset="${prev}"
+      stroke-linecap="round" transform="rotate(-90 ${CX} ${CY})"
+      style="transition:stroke-dashoffset .8s cubic-bezier(.34,1.56,.64,1),stroke .4s"
+      filter="url(#glow-${id})"/>
+    <text x="${CX}" y="${CY-5}" text-anchor="middle"
+      font-size="14" font-weight="900" fill="${color}"
+      font-family="Segoe UI,sans-serif">${pct.toFixed(1)}%</text>
+    <text x="${CX}" y="${CY+12}" text-anchor="middle"
+      font-size="9" fill="${cv('--dim')}"
+      font-family="Segoe UI,sans-serif">usage</text>
+  </svg>`;
+
+  requestAnimationFrame(()=>{
+    const arc=document.getElementById('ga-'+id);
+    if(arc){ arc.style.strokeDashoffset=target; gaugeOffsets[id]=target; }
+  });
+}
+
+// ══ HEALTH RING ═══════════════════════════════════════════
+const CIRC=351.9;
+let prevH=0;
+
+function updateHealth(hs){
+  const offset=CIRC-(Math.min(hs,100)/100)*CIRC;
+  const col=hs>=70?cv('--green'):hs>=40?cv('--amber'):cv('--red');
+  const arc=document.getElementById('hArc');
+  const glow=document.getElementById('hGlow');
+  if(arc){ arc.style.strokeDashoffset=offset; arc.style.stroke=col; arc.style.filter=`drop-shadow(0 0 8px ${col})`; }
+  if(glow){ glow.style.stroke=col; glow.style.opacity='0.15'; }
+  document.getElementById('hnum').style.color=col;
+  document.getElementById('hnum').style.textShadow=`0 0 30px ${col}`;
+  document.getElementById('ringOrbit').classList.toggle('active',hs>0);
+  document.documentElement.style.setProperty('--health-col',col);
+  document.getElementById('hdesc').style.color=col;
+  document.getElementById('hdesc').textContent=
+    hs>=70?'System is healthy ✓':hs>=40?'Needs attention ⚠':'Critical state 🔴';
+  countUp(document.getElementById('hnum'),prevH,hs);
+  prevH=hs;
+}
+
+// ══ COUNT UP ══════════════════════════════════════════════
+function countUp(el,from,to,dur=800){
+  const s=performance.now();
+  (function f(now){
+    const t=Math.min((now-s)/dur,1);
+    const e=t<.5?2*t*t:-1+(4-2*t)*t;
+    el.textContent=(from+(to-from)*e).toFixed(1);
+    if(t<1)requestAnimationFrame(f);
+  })(performance.now());
+}
+
+// ══ CHARTS ════════════════════════════════════════════════
+let lC,hCpu,hRam,hDisk,hHlt,histMins=30;
+
+function cColors(){
+  const t=document.documentElement.getAttribute('data-theme');
+  return{
+    grid: t==='dark'?'#0d1525':'#dde6f5',
+    tick: t==='dark'?'#2d3f5a':'#94a8c0',
+    bg:   t==='dark'?'rgba(13,21,37,.95)':'rgba(255,255,255,.95)',
+    txt:  t==='dark'?'#e2e8f4':'#0f1e35',
+    sub:  t==='dark'?'#7b8fb0':'#445070',
+  };
+}
+
+function setupLive(){
+  const c=cColors();
+  lC=new Chart(document.getElementById('liveChart').getContext('2d'),{
+    type:'line',
+    data:{labels:[],datasets:[
+      {label:'CPU %',data:[],borderColor:'#3b82f6',borderWidth:2.2,
+       fill:true,backgroundColor:'rgba(59,130,246,.05)',pointRadius:0,tension:.4},
+      {label:'RAM %',data:[],borderColor:'#8b5cf6',borderWidth:2.2,
+       fill:true,backgroundColor:'rgba(139,92,246,.05)',pointRadius:0,tension:.4},
+      {label:'Disk %',data:[],borderColor:'#06b6d4',borderWidth:1.6,
+       fill:false,pointRadius:0,tension:.3,borderDash:[5,4]},
+    ]},
+    options:{
       responsive:true, animation:false,
       scales:{
-        y:{ min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78', callback:v=>v+'%'} },
-        x:{ grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:8} }
+        y:{min:0,max:100,grid:{color:c.grid},ticks:{color:c.tick,callback:v=>v+'%'}},
+        x:{grid:{display:false},ticks:{color:c.tick,maxTicksLimit:8,maxRotation:0}}
       },
-      plugins:{ legend:{ labels:{color:'#9aa5b8', font:{size:12}} } }
+      plugins:{
+        legend:{labels:{color:c.tick,font:{size:12}}},
+        tooltip:{
+          backgroundColor:c.bg,borderColor:cv('--border'),borderWidth:1,
+          titleColor:c.txt,bodyColor:c.sub,padding:12,cornerRadius:10,
+          callbacks:{label:ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}%`}
+        }
+      },
+      interaction:{intersect:false,mode:'index'}
     }
   });
 }
 
-// ── Fetch + update live data ──────────────────────────────────
-async function fetchLive() {
-  try {
-    const r = await fetch('/api/user/live');
-    const d = await r.json();
-    if (d.status !== 'ok') return;
-
-    // Gauges
-    makeGauge('gauge-cpu',  d.cpu_pct,  COLORS.cpu);
-    makeGauge('gauge-ram',  d.ram_pct,  COLORS.ram);
-    makeGauge('gauge-disk', d.disk_pct, COLORS.disk);
-    makeGauge('gauge-bat',  d.battery_pct ?? 0,
-              d.battery_pct ? COLORS.health : '#4e5e78');
-
-    document.getElementById('gsub-cpu').textContent =
-      (d.cpu_freq_mhz ? d.cpu_freq_mhz.toFixed(0)+' MHz' : '');
-    document.getElementById('gsub-ram').textContent =
-      d.ram_used_mb ? (d.ram_used_mb/1024).toFixed(1)+' GB used' : '';
-    document.getElementById('gsub-disk').textContent =
-      d.disk_free_gb ? d.disk_free_gb.toFixed(1)+' GB free' : '';
-    document.getElementById('gsub-bat').textContent =
-      d.battery_pct != null
-        ? (d.battery_plugged ? 'Charging' : 'On battery')
-        : 'No battery';
-
-    // Health score
-    const hs = d.health_score ?? 0;
-    const hEl = document.getElementById('health-val');
-    hEl.textContent = hs.toFixed(1);
-    hEl.style.color = hs >= 70 ? '#2ecc71' : hs >= 40 ? '#f39c12' : '#e74c3c';
-    document.getElementById('health-desc').textContent =
-      hs >= 70 ? 'System is healthy' : hs >= 40 ? 'Needs attention' : 'Critical state';
-
-    // Predictions
-    const pc = d.cpu_prediction, pr = d.ram_prediction;
-    document.getElementById('pred-cpu-cur').textContent = d.cpu_pct.toFixed(1)+'%';
-    document.getElementById('pred-ram-cur').textContent = d.ram_pct.toFixed(1)+'%';
-    if (pc != null) {
-      const dc = pc - d.cpu_pct;
-      document.getElementById('pred-cpu-next').textContent = pc.toFixed(1)+'%';
-      document.getElementById('pred-cpu-trend').innerHTML =
-        `<span class="${dc>3?'trend-up':dc<-3?'trend-down':'trend-stable'}">${dc>3?'↑↑':dc<-3?'↓↓':'→'}</span>`;
+function mkH(id,label,color){
+  const c=cColors();
+  return new Chart(document.getElementById(id).getContext('2d'),{
+    type:'line',
+    data:{labels:[],datasets:[{
+      label,data:[],borderColor:color,borderWidth:2,
+      fill:true,backgroundColor:color+'12',pointRadius:0,tension:.38
+    }]},
+    options:{
+      responsive:true,
+      animation:{duration:600,easing:'easeInOutQuart'},
+      scales:{
+        y:{min:0,max:100,grid:{color:c.grid},ticks:{color:c.tick,callback:v=>v+'%'}},
+        x:{grid:{display:false},ticks:{color:c.tick,maxTicksLimit:8,maxRotation:0}}
+      },
+      plugins:{legend:{labels:{color:c.tick,font:{size:11}}}}
     }
-    if (pr != null) {
-      const dr = pr - d.ram_pct;
-      document.getElementById('pred-ram-next').textContent = pr.toFixed(1)+'%';
-      document.getElementById('pred-ram-trend').innerHTML =
-        `<span class="${dr>3?'trend-up':dr<-3?'trend-down':'trend-stable'}">${dr>3?'↑↑':dr<-3?'↓↓':'→'}</span>`;
-    }
-
-    // Live chart
-    const labels = liveChart.data.labels;
-    labels.push(d.timestamp);
-    if (labels.length > 60) labels.shift();
-    [d.cpu_pct, d.ram_pct].forEach((v,i) => {
-      liveChart.data.datasets[i].data.push(v);
-      if (liveChart.data.datasets[i].data.length > 60)
-        liveChart.data.datasets[i].data.shift();
-    });
-    liveChart.update('none');
-
-    // Recommendations
-    renderRecs(d.recommendations, 'rec-list');
-    renderRecs(d.recommendations, 'recs-full');
-
-    // Processes
-    renderProcesses(d.processes);
-    document.getElementById('proc-ts').textContent = 'Updated '+d.timestamp;
-
-  } catch(e) { console.error('Live fetch error:', e); }
+  });
 }
 
-function renderRecs(recs, targetId) {
-  const el = document.getElementById(targetId);
-  if (!recs || !recs.length) { el.innerHTML = '<p style="color:var(--dim);font-size:13px;">No recommendations</p>'; return; }
-  el.innerHTML = recs.map(r => `
-    <div class="rec-item">
-      <span class="rec-badge badge-${r.severity}">${r.severity}</span>
-      <div class="rec-title">${r.title}</div>
-      <div class="rec-detail">${r.detail}</div>
+function rebuildCharts(){
+  if(!lC)return;
+  const c=cColors();
+  [lC,hCpu,hRam,hDisk,hHlt].filter(Boolean).forEach(ch=>{
+    ch.options.scales.y.grid.color=c.grid;
+    ch.options.scales.y.ticks.color=c.tick;
+    ch.options.scales.x.ticks.color=c.tick;
+    if(ch.options.plugins.legend) ch.options.plugins.legend.labels.color=c.tick;
+    ch.update();
+  });
+}
+
+// ══ FETCH LIVE ════════════════════════════════════════════
+let lastCrit=0;
+
+async function fetchLive(){
+  try{
+    const r=await fetch('/api/user/live'), d=await r.json();
+    if(d.status!=='ok'){
+      document.getElementById('stxt').textContent='No data — start agent.py';
+      return;
+    }
+
+    // Gauges with animated update
+    gauge('g-cpu',  d.cpu_pct,  pclr(d.cpu_pct));
+    gauge('g-ram',  d.ram_pct,  pclr(d.ram_pct));
+    gauge('g-disk', d.disk_pct, pclr(d.disk_pct,80,90));
+    const bat=d.battery_pct??0;
+    gauge('g-bat', bat, d.battery_plugged?cv('--green'):pclr(100-bat,20,10));
+
+    document.getElementById('gs-cpu').textContent  = d.cpu_freq_mhz?d.cpu_freq_mhz.toFixed(0)+' MHz':'';
+    document.getElementById('gs-ram').textContent  = d.ram_used_mb?(d.ram_used_mb/1024).toFixed(1)+' GB used':'';
+    document.getElementById('gs-disk').textContent = d.disk_free_gb?d.disk_free_gb.toFixed(1)+' GB free':'';
+    document.getElementById('gs-bat').textContent  =
+      d.battery_pct!=null?(d.battery_plugged?'⚡ Charging':'🔋 On battery'):'No battery';
+
+    // Health ring
+    updateHealth(d.health_score??0);
+
+    // Predictions
+    updPred('c',d.cpu_pct,d.cpu_prediction,'var(--accent)');
+    updPred('r',d.ram_pct,d.ram_prediction,'var(--accent2)');
+
+    // Live chart
+    const lb=lC.data.labels;
+    lb.push(d.timestamp); if(lb.length>60)lb.shift();
+    [d.cpu_pct,d.ram_pct,d.disk_pct].forEach((v,i)=>{
+      lC.data.datasets[i].data.push(v);
+      if(lC.data.datasets[i].data.length>60)lC.data.datasets[i].data.shift();
+    });
+    lC.update('none');
+    if(d.disk_read_mbps!=null)
+      document.getElementById('diskIO').textContent=
+        `R ${d.disk_read_mbps.toFixed(2)} MB/s  W ${(d.disk_write_mbps||0).toFixed(2)} MB/s`;
+
+    // Recs
+    renderRecs(d.recommendations,'recList');
+    renderRecs(d.recommendations,'recsFull');
+    const rc=(d.recommendations||[]).length;
+    document.getElementById('recCnt').textContent=rc+' alert'+(rc!==1?'s':'');
+    document.getElementById('recsAllCnt').textContent=rc+' total';
+
+    const hasCrit=(d.recommendations||[]).some(r=>r.severity==='CRITICAL');
+    document.getElementById('alertDot').classList.toggle('on',hasCrit);
+    if(hasCrit&&Date.now()-lastCrit>30000){
+      const cr=d.recommendations.find(r=>r.severity==='CRITICAL');
+      if(cr){toast(cr.title,'critical');lastCrit=Date.now();}
+    }
+
+    // Processes
+    renderProcs(d.processes);
+    document.getElementById('procTs').textContent='Updated '+d.timestamp;
+
+    // Status
+    document.getElementById('sdot').className='sdot';
+    document.getElementById('stxt').textContent='Connected · '+d.timestamp;
+    document.getElementById('srgt').textContent=
+      `Health ${(d.health_score||0).toFixed(1)} · ${d.ml_active?'🤖 ML active':'⚠ ML offline'}`;
+
+  }catch(e){
+    document.getElementById('sdot').className='sdot off';
+    document.getElementById('stxt').textContent='Connection error — retrying…';
+  }
+}
+
+function updPred(k,cur,pred,color){
+  const prefix=k==='c'?'pc':'pr';
+  document.getElementById(prefix+'-cur').textContent=cur.toFixed(1)+'%';
+  const vEl=document.getElementById(prefix+'-val');
+  const tEl=document.getElementById(prefix+'-tr');
+  const bEl=document.getElementById(prefix+'-bar');
+  const aEl=document.getElementById(prefix+'-arr');
+  if(pred!=null){
+    vEl.textContent=pred.toFixed(1)+'%';
+    const pcol=pred>=90?cv('--red'):pred>=75?cv('--amber'):null;
+    vEl.style.color=pcol||color;
+    if(bEl){ bEl.style.width=pred+'%'; bEl.style.background=pcol||color; }
+    const diff=pred-cur;
+    if(diff>5)      {tEl.textContent='↑↑ Rising';  tEl.className='p-trend t-up';if(aEl)aEl.style.transform='rotate(-30deg)';}
+    else if(diff>2) {tEl.textContent='↑ Rising';   tEl.className='p-trend t-up';if(aEl)aEl.style.transform='rotate(-15deg)';}
+    else if(diff<-5){tEl.textContent='↓↓ Falling'; tEl.className='p-trend t-dn';if(aEl)aEl.style.transform='rotate(30deg)';}
+    else if(diff<-2){tEl.textContent='↓ Falling';  tEl.className='p-trend t-dn';if(aEl)aEl.style.transform='rotate(15deg)';}
+    else            {tEl.textContent='→ Stable';   tEl.className='p-trend t-st';if(aEl)aEl.style.transform='rotate(0deg)';}
+  }else{
+    vEl.textContent='Training…'; vEl.style.color=cv('--dim'); tEl.textContent='';
+  }
+}
+
+function renderRecs(recs,tid){
+  const el=document.getElementById(tid);
+  if(!recs||!recs.length){
+    el.innerHTML='<div style="padding:24px;text-align:center;color:var(--green);font-size:13px">✅ System running smoothly</div>';
+    return;
+  }
+  const SRC={rule:'Rule',ml:'AI',process:'Process',anomaly:'Anomaly'};
+  const BC ={CRITICAL:'b-CR',WARNING:'b-WA',INFO:'b-IN',TIP:'b-TI'};
+  el.innerHTML=recs.map((r,i)=>`
+    <div class="ritem" style="animation-delay:${i*40}ms">
+      <span class="rbadge ${BC[r.severity]||'b-IN'}">${r.severity} · ${SRC[r.source]||r.source}</span>
+      <div class="rtitle">${r.title}</div>
+      <div class="rdetail">${r.detail}</div>
     </div>`).join('');
 }
 
-function renderProcesses(procs) {
-  if (!procs) return;
-  const tbody = document.getElementById('proc-tbody');
-  tbody.innerHTML = procs.map(p => {
-    const cpuColor = p.cpu >= 50 ? '#e74c3c' : p.cpu >= 20 ? '#f39c12' : '#9aa5b8';
-    const barW = Math.min(100, p.cpu * 2);
-    return `<tr>
-      <td>${p.pid}</td>
-      <td>${p.name}</td>
-      <td style="color:${cpuColor};font-weight:600">${p.cpu.toFixed(1)}%</td>
-      <td><div class="cpu-bar"><div class="cpu-fill" style="width:${barW}%;background:${cpuColor}"></div></div></td>
+function renderProcs(procs){
+  if(!procs)return;
+  const tb=document.getElementById('procBody');
+  tb.innerHTML=procs.map((p,i)=>{
+    const col=p.cpu>=50?cv('--red'):p.cpu>=20?cv('--amber'):cv('--text2');
+    const bw=Math.min(100,p.cpu*2);
+    return`<tr class="prow-anim" style="animation-delay:${i*25}ms">
+      <td style="color:var(--dim)">${p.pid}</td>
+      <td style="color:var(--text);font-weight:700">${p.name}</td>
+      <td style="color:${col};font-weight:800">${p.cpu.toFixed(1)}%</td>
+      <td>
+        <div class="cbar-wrap">
+          <div class="cbar">
+            <div class="cfill" style="width:${bw}%;background:${col}"></div>
+          </div>
+        </div>
+      </td>
       <td>${p.mem.toFixed(1)}%</td>
-      <td>${p.status}</td>
-      <td><button class="kill-btn" onclick="killProcess(${p.pid},'${p.name}')">Kill</button></td>
+      <td style="color:var(--dim)">${p.status}</td>
+      <td><button class="kbtn" onclick="killP(${p.pid},'${p.name}')">Kill</button></td>
     </tr>`;
   }).join('');
 }
 
-async function killProcess(pid, name) {
-  if (!confirm(`Terminate '${name}' (PID ${pid})?\nThis cannot be undone.`)) return;
-  const r = await fetch('/api/user/kill', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({pid})
+async function killP(pid,name){
+  if(!confirm(`Terminate '${name}' (PID ${pid})?\nThis cannot be undone.`))return;
+  const r=await fetch('/api/user/kill',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({pid})
   });
-  const d = await r.json();
-  alert(d.status === 'kill_requested'
-    ? `Kill request sent for PID ${pid}. Agent will terminate it within 15 seconds.`
-    : `Error: ${d.error}`);
+  const d=await r.json();
+  toast(d.status==='kill_requested'
+    ?`Kill request sent for ${name} — terminates within 15s`
+    :`Error: ${d.error}`,
+    d.status==='kill_requested'?'warning':'critical');
 }
 
-// ── History charts ────────────────────────────────────────────
-function makeHistChart(id, label, color) {
-  return new Chart(document.getElementById(id).getContext('2d'), {
-    type:'line',
-    data:{ labels:[], datasets:[{ label, data:[], borderColor:color, borderWidth:1.5,
-      fill:true, backgroundColor:color+'18', pointRadius:0, tension:.3 }] },
-    options:{
-      responsive:true, animation:false,
-      scales:{
-        y:{ min:0, max:100, grid:{color:'#1a2235'}, ticks:{color:'#4e5e78', callback:v=>v+'%'} },
-        x:{ grid:{display:false}, ticks:{color:'#4e5e78', maxTicksLimit:10, maxRotation:0} }
-      },
-      plugins:{ legend:{labels:{color:'#9aa5b8', font:{size:11}}} }
-    }
-  });
-}
-
-function setupHistCharts() {
-  histCpu    = makeHistChart('histCpu',    'CPU %',          COLORS.cpu);
-  histRam    = makeHistChart('histRam',    'RAM %',          COLORS.ram);
-  histDisk   = makeHistChart('histDisk',   'Disk %',         COLORS.disk);
-  histHealth = makeHistChart('histHealth', 'Health Score',   COLORS.health);
-}
-
-async function loadHistory(minutes, btn) {
-  histMinutes = minutes;
-  if (btn) {
-    document.querySelectorAll('.hist-btn').forEach(b => b.classList.remove('active'));
+// ══ HISTORY ══════════════════════════════════════════════
+async function loadHist(mins,btn){
+  histMins=mins;
+  if(btn){
+    document.querySelectorAll('.hbtn').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
   }
-  const r = await fetch(`/api/user/history?minutes=${minutes}`);
-  const rows = await r.json();
-  const labels = rows.map(r => r.timestamp);
-  const update = (chart, key) => {
-    chart.data.labels = labels;
-    chart.data.datasets[0].data = rows.map(r => r[key]);
-    chart.update();
-  };
-  update(histCpu,    'cpu_pct');
-  update(histRam,    'ram_pct');
-  update(histDisk,   'disk_pct');
-  update(histHealth, 'health');
+  const r=await fetch(`/api/user/history?minutes=${mins}`), rows=await r.json();
+  const lb=rows.map(r=>r.timestamp);
+  function up(ch,k){ ch.data.labels=lb; ch.data.datasets[0].data=rows.map(r=>r[k]); ch.update(); }
+  up(hCpu,'cpu_pct'); up(hRam,'ram_pct');
+  up(hDisk,'disk_pct'); up(hHlt,'health');
 }
 
-async function exportExcel() {
-  window.location = `/api/user/export?minutes=${histMinutes}`;
+async function doExport(){
+  const btn=document.querySelector('.exp-btn');
+  btn.textContent='⏳ Generating…'; btn.disabled=true;
+  try{
+    window.location=`/api/user/export?minutes=${histMins}`;
+    toast('Excel file downloading…','ok');
+  }finally{
+    setTimeout(()=>{btn.textContent='⬇ Export to Excel';btn.disabled=false;},2500);
+  }
 }
 
-// ── Init ──────────────────────────────────────────────────────
-setupLiveChart();
-setupHistCharts();
-fetchLive();
-setInterval(fetchLive, 4000);
+// ══ INIT ═════════════════════════════════════════════════
+setupLive();
+hCpu = mkH('hCpu','CPU %',        '#3b82f6');
+hRam = mkH('hRam','RAM %',        '#8b5cf6');
+hDisk= mkH('hDisk','Disk %',      '#06b6d4');
+hHlt = mkH('hHlt','Health Score', '#f59e0b');
+
+fetchLive().then(()=>{
+  const ov=document.getElementById('lov');
+  ov.classList.add('gone');
+  setTimeout(()=>ov.remove(),700);
+  toast('Dashboard ready','ok',2000);
+});
+setInterval(fetchLive,4000);
 </script>
 </body>
 </html>
