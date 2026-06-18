@@ -1,13 +1,6 @@
 """
 =============================================================
-  AI Smart Resource Manager — Web Server (Updated)
-  File: app.py
-
-  NEW in this version:
-  - ML predictions run ON THE SERVER when data arrives
-  - /setup-guide page: any new user gets their personal run command
-  - /download route: serves agent.py to any registered user
-  - Recommendations generated server-side for every user
+  AI Smart Resource Manager — Web Server 
 =============================================================
 """
 
